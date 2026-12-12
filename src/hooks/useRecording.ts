@@ -5,8 +5,8 @@ import { VoiceLipSyncEngine, VoiceLipSyncState } from '@/lib/voice-lip-sync'
 
 interface RecordingState {
   takeState: TakeState
-  audioBlob: Blob | null
-  audioUrl: string | null
+  videoBlob: Blob | null
+  videoUrl: string | null
   audioLevels: number[]
   duration: number
   lipSync: VoiceLipSyncState
@@ -15,8 +15,8 @@ interface RecordingState {
 export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   const [state, setState] = useState<RecordingState>({
     takeState: 'empty',
-    audioBlob: null,
-    audioUrl: null,
+    videoBlob: null,
+    videoUrl: null,
     audioLevels: new Array(32).fill(0),
     duration: 0,
     lipSync: { viseme: 'rest', weight: 0, energy: 0 },
@@ -31,6 +31,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   const chunksRef = useRef<Blob[]>([])
   const rafRef = useRef<number>(0)
   const startTimeRef = useRef<number>(0)
+  const videoUrlRef = useRef<string | null>(null)
   const lipSyncEngineRef = useRef<VoiceLipSyncEngine>(new VoiceLipSyncEngine())
 
   const updateLevels = useCallback(() => {
@@ -87,7 +88,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
 
       await lipSyncEngineRef.current.connect(stream)
 
-      const mimeType = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+      const mimeType = ['video/mp4;codecs=avc1.42001f,mp4a.40.2', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
         .find(type => MediaRecorder.isTypeSupported(type))
       const recorder = new MediaRecorder(recordStream, mimeType ? { mimeType } : undefined)
       chunksRef.current = []
@@ -97,13 +98,20 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
       recorder.onstop = () => {
         canvasStream?.getTracks().forEach(track => track.stop())
         void audioCtx?.close().catch(() => {})
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'video/webm' })
+        const chunks = chunksRef.current
+        const blob = new Blob(chunks, { type: recorder.mimeType || chunks.find(chunk => chunk.type)?.type || '' })
+        if (!blob.size) {
+          setRecordingError('This take did not save any video. Record a new take and give it a moment before pressing Stop.')
+          setState(s => ({ ...s, takeState: 'empty', audioLevels: new Array(32).fill(0) }))
+          return
+        }
         const url = URL.createObjectURL(blob)
+        videoUrlRef.current = url
         setState(s => ({
           ...s,
           takeState: 'recorded',
-          audioBlob: blob,
-          audioUrl: url,
+          videoBlob: blob,
+          videoUrl: url,
           audioLevels: new Array(32).fill(0),
           lipSync: { viseme: 'rest', weight: 0, energy: 0 },
         }))
@@ -150,33 +158,25 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   }, [])
 
   const retake = useCallback(() => {
-    if (state.audioUrl) URL.revokeObjectURL(state.audioUrl)
+    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current)
+    videoUrlRef.current = null
     setState({
       takeState: 'empty',
-      audioBlob: null,
-      audioUrl: null,
+      videoBlob: null,
+      videoUrl: null,
       audioLevels: new Array(32).fill(0),
       duration: 0,
       lipSync: { viseme: 'rest', weight: 0, energy: 0 },
     })
-  }, [state.audioUrl])
+  }, [])
 
-  const deleteTake = useCallback(() => {
-    if (state.audioUrl) URL.revokeObjectURL(state.audioUrl)
-    setState({
-      takeState: 'empty',
-      audioBlob: null,
-      audioUrl: null,
-      audioLevels: new Array(32).fill(0),
-      duration: 0,
-      lipSync: { viseme: 'rest', weight: 0, energy: 0 },
-    })
-  }, [state.audioUrl])
+  const deleteTake = retake
 
   useEffect(() => {
     return () => {
       cancelAnimationFrame(rafRef.current)
       streamRef.current?.getTracks().forEach(t => t.stop())
+      if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current)
       lipSyncEngineRef.current.disconnect()
     }
   }, [])

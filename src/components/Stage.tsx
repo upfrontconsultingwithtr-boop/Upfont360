@@ -572,9 +572,9 @@ export default function Stage({ frame, camera, width, height, isRecording = fals
     if (!ctx) return
 
     const dpr = 1
-    canvas.width = width * dpr
-    canvas.height = height * dpr
-    ctx.scale(dpr, dpr)
+    if (canvas.width !== width * dpr) canvas.width = width * dpr
+    if (canvas.height !== height * dpr) canvas.height = height * dpr
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
     timeRef.current += 0.016
 
@@ -615,7 +615,7 @@ export default function Stage({ frame, camera, width, height, isRecording = fals
       ref={canvasRef}
       width={width}
       height={height}
-      className="w-full h-full"
+      className="w-full h-full object-contain"
       style={{ imageRendering: 'auto' }}
     />
   )

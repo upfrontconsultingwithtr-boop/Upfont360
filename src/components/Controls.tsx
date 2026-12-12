@@ -10,7 +10,6 @@ interface ControlsProps {
   onRestart: () => void
   onRecord: () => void
   onStopRecording: () => void
-  onListen: () => void
   onKeep: () => void
   onRetake: () => void
   onDelete: () => void
@@ -39,7 +38,6 @@ export default function Controls({
   onRestart,
   onRecord,
   onStopRecording,
-  onListen,
   onKeep,
   onRetake,
   onDelete,
@@ -154,12 +152,6 @@ export default function Controls({
         {/* Take Management */}
         {takeState === 'recorded' && (
           <div className="flex items-center gap-1">
-            <button
-              onClick={onListen}
-              className="transport-btn h-7 sm:h-8 px-2 sm:px-3 bg-white/5 hover:bg-white/10 text-studio-text text-[10px] sm:text-xs"
-            >
-              LISTEN
-            </button>
             <button
               onClick={onKeep}
               className="transport-btn h-7 sm:h-8 px-2 sm:px-3 bg-green-500/15 hover:bg-green-500/25 text-green-400 border-green-500/20 text-[10px] sm:text-xs font-semibold"

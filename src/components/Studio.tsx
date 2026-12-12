@@ -1,9 +1,9 @@
 'use client'
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { createDemoScene } from '@/lib/demo-scene'
 import { usePlayback } from '@/hooks/usePlayback'
 import { useRecording } from '@/hooks/useRecording'
-import { DirectorFrame } from '@/lib/performance-director'
+import { DirectorFrame, getDirectorFrame } from '@/lib/performance-director'
 import Stage from './Stage'
 import Timeline from './Timeline'
 import Teleprompter from './Teleprompter'
@@ -40,26 +40,12 @@ export default function Studio() {
   const playback = usePlayback(manifest)
   const stageCanvasRef = useRef<HTMLCanvasElement>(null)
   const recording = useRecording(stageCanvasRef)
-  const stageContainerRef = useRef<HTMLDivElement>(null)
-  const [stageDims, setStageDims] = useState({ width: 960, height: 540 })
   const [autoStarted, setAutoStarted] = useState(false)
   const [sessionStart] = useState(() => Date.now())
   const [sessionElapsed, setSessionElapsed] = useState(0)
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>('stage')
+  const [recordingHost, setRecordingHost] = useState<'tiff' | 'reco'>('tiff')
   const bp = useBreakpoint()
-
-  useEffect(() => {
-    const el = stageContainerRef.current
-    if (!el) return
-    const obs = new ResizeObserver(entries => {
-      const { width, height } = entries[0].contentRect
-      if (width > 0 && height > 0) {
-        setStageDims({ width: Math.floor(width), height: Math.floor(height) })
-      }
-    })
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [])
 
   useEffect(() => {
     if (!autoStarted) {
@@ -82,24 +68,24 @@ export default function Studio() {
   const currentCamera = playback.frame?.camera ?? 'wide'
   const isRecording = recording.takeState === 'recording'
   const sessionStatus = isRecording ? 'RECORDING' : playback.isPlaying ? 'PLAYBACK' : 'IDLE'
+  const captureInProgress = isRecording || recording.isStarting
+  const format = recording.videoBlob?.type.split(';')[0]
+  const extension = format === 'video/mp4' ? 'mp4' : format === 'video/webm' ? 'webm' : ''
+  const fileName = `upfront-360-${recordingHost}-take${extension ? '.' + extension : ''}`
 
   const liveFrame: DirectorFrame | null = useMemo(() => {
-    if (!isRecording || !playback.frame) return playback.frame
-    const frame = { ...playback.frame }
-    const tiff = { ...frame.tiff }
-    tiff.isSpeaking = true
-    tiff.viseme = recording.lipSync.viseme
-    tiff.visemeWeight = recording.lipSync.weight
-    frame.tiff = tiff
-    return frame
-  }, [playback.frame, isRecording, recording.lipSync])
-
-  const handleListen = useCallback(() => {
-    if (recording.audioUrl) {
-      const audio = new Audio(recording.audioUrl)
-      audio.play()
+    if (!isRecording) return playback.frame
+    const frame = { ...(playback.frame ?? getDirectorFrame(manifest.turns, 0, 0)) }
+    const listener = recordingHost === 'tiff' ? 'reco' : 'tiff'
+    frame[recordingHost] = {
+      ...frame[recordingHost],
+      isSpeaking: recording.lipSync.energy > 0.05,
+      viseme: recording.lipSync.viseme,
+      visemeWeight: recording.lipSync.weight,
     }
-  }, [recording.audioUrl])
+    frame[listener] = { ...frame[listener], isSpeaking: false, viseme: 'rest', visemeWeight: 0 }
+    return frame
+  }, [playback.frame, isRecording, recording.lipSync, recordingHost, manifest.turns])
 
   const isMobile = bp === 'mobile'
   const isTablet = bp === 'tablet'
@@ -166,6 +152,7 @@ export default function Studio() {
           {(['stage', 'script', 'director'] as MobilePanel[]).map(panel => (
             <button
               key={panel}
+              disabled={captureInProgress && panel !== 'stage'}
               onClick={() => setMobilePanel(panel)}
               className={`flex-1 py-2 text-[10px] uppercase tracking-widest font-semibold transition-colors ${
                 mobilePanel === panel
@@ -223,7 +210,6 @@ export default function Studio() {
 
               {/* Stage canvas */}
               <div
-                ref={stageContainerRef}
                 className="flex-1 relative rounded-lg overflow-hidden booth-viewport min-h-0"
                 style={{
                   border: '1px solid rgba(100, 110, 140, 0.15)',
@@ -233,14 +219,14 @@ export default function Studio() {
                 <Stage
                   frame={liveFrame}
                   camera={currentCamera}
-                  width={stageDims.width}
-                  height={stageDims.height}
+                  width={1280}
+                  height={720}
                   isRecording={isRecording}
                   canvasRef={stageCanvasRef}
                 />
 
                 {/* Caption overlay */}
-                {playback.frame?.captionText && (
+                {!recording.videoUrl && playback.frame?.captionText && (
                   <div className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 max-w-[85%] sm:max-w-[70%]">
                     <div className="bg-black/75 backdrop-blur-sm rounded-lg px-3 sm:px-5 py-2 sm:py-2.5 text-center border border-white/5">
                       <span
@@ -259,7 +245,7 @@ export default function Studio() {
                 )}
 
                 {/* Turn indicator */}
-                {currentTurn && (
+                {!recording.videoUrl && currentTurn && (
                   <div className="absolute top-2 sm:top-3 left-2 sm:left-3">
                     <div
                       className="px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-[8px] sm:text-[9px] uppercase tracking-wider font-bold border"
@@ -291,10 +277,33 @@ export default function Studio() {
                     </div>
                   </div>
                 )}
+                {recording.videoUrl && (
+                  <video key={recording.videoUrl} aria-label="Recorded take preview"
+                    className="absolute inset-0 h-full w-full bg-black object-contain"
+                    src={recording.videoUrl} controls playsInline preload="metadata" />
+                )}
               </div>
             </div>
 
             {/* Controls */}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-2 py-1 text-xs">
+              <label className="flex items-center gap-2">
+                Recording host
+                <select value={recordingHost}
+                  className="rounded border border-studio-border bg-[#171722] px-2 py-1"
+                  disabled={captureInProgress || recording.takeState !== 'empty'}
+                  onChange={event => setRecordingHost(event.target.value === 'reco' ? 'reco' : 'tiff')}>
+                  <option value="tiff">Tiff</option>
+                  <option value="reco">Reco</option>
+                </select>
+              </label>
+              {recording.videoUrl && (
+                <a href={recording.videoUrl} download={fileName}
+                  className="rounded border border-studio-accent/30 bg-studio-accent/20 px-3 py-1.5 font-semibold text-studio-accent">
+                  Download take{extension ? ` (${extension.toUpperCase()})` : ''}
+                </a>
+              )}
+            </div>
             <Controls
               isPlaying={playback.isPlaying}
               takeState={recording.takeState}
@@ -303,7 +312,6 @@ export default function Studio() {
               onRestart={playback.restart}
               onRecord={recording.startRecording}
               onStopRecording={recording.stopRecording}
-              onListen={handleListen}
               onKeep={recording.keepTake}
               onRetake={recording.retake}
               onDelete={recording.deleteTake}
