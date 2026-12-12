@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, type RefObject } from 'react'
 import { CameraShot } from '@/lib/types'
 import { DirectorFrame } from '@/lib/performance-director'
 import { drawCharacter, createDefaultCharacterState } from '@/lib/character-rig'
@@ -10,6 +10,7 @@ interface StageProps {
   width: number
   height: number
   isRecording?: boolean
+  canvasRef?: RefObject<HTMLCanvasElement>
 }
 
 function drawCitySkylightWindows(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -558,8 +559,9 @@ function getCameraTransform(shot: CameraShot, w: number, h: number): CameraTrans
   }
 }
 
-export default function Stage({ frame, camera, width, height, isRecording = false }: StageProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+export default function Stage({ frame, camera, width, height, isRecording = false, canvasRef: forwardedCanvasRef }: StageProps) {
+  const internalCanvasRef = useRef<HTMLCanvasElement>(null)
+  const canvasRef = forwardedCanvasRef ?? internalCanvasRef
   const cameraRef = useRef<CameraTransform>({ x: 0, y: 0, scale: 1 })
   const timeRef = useRef(0)
 
