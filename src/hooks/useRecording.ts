@@ -1,5 +1,5 @@
 'use client'
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useCallback, useEffect, type RefObject } from 'react'
 import { TakeState } from '@/lib/types'
 import { VoiceLipSyncEngine, VoiceLipSyncState } from '@/lib/voice-lip-sync'
 
@@ -12,7 +12,7 @@ interface RecordingState {
   lipSync: VoiceLipSyncState
 }
 
-export function useRecording() {
+export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   const [state, setState] = useState<RecordingState>({
     takeState: 'empty',
     audioBlob: null,
@@ -59,15 +59,27 @@ export function useRecording() {
       source.connect(analyser)
       analyserRef.current = analyser
 
+      // Capture the rendered studio canvas and live microphone together so
+      // recording happens directly inside the production hub.
+      const mixedAudio = audioCtx.createMediaStreamDestination()
+      source.connect(mixedAudio)
+      const canvasStream = canvasRef?.current?.captureStream(30)
+      const recordStream = new MediaStream([
+        ...(canvasStream?.getVideoTracks() ?? []),
+        ...mixedAudio.stream.getAudioTracks(),
+      ])
+
       await lipSyncEngineRef.current.connect(stream)
 
-      const recorder = new MediaRecorder(stream)
+      const mimeType = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+        .find(type => MediaRecorder.isTypeSupported(type))
+      const recorder = new MediaRecorder(recordStream, mimeType ? { mimeType } : undefined)
       chunksRef.current = []
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data)
       }
       recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' })
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'video/webm' })
         const url = URL.createObjectURL(blob)
         setState(s => ({
           ...s,
