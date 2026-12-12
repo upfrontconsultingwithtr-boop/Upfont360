@@ -12,222 +12,403 @@ interface StageProps {
   isRecording?: boolean
 }
 
-function drawAcousticPanels(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  const panelW = 40
-  const panelH = 50
-  const cols = Math.ceil(w / panelW) + 1
-  const rows = Math.ceil(h * 0.65 / panelH) + 1
+function drawCitySkylightWindows(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const windowTop = 0
+  const windowBottom = h * 0.45
 
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const px = c * panelW
-      const py = r * panelH
-      const shade = ((c + r) % 2 === 0) ? 0.03 : 0.05
-      ctx.fillStyle = `rgba(80, 70, 90, ${shade})`
-      ctx.fillRect(px, py, panelW - 1, panelH - 1)
+  // Dark night sky gradient
+  const skyGrad = ctx.createLinearGradient(0, windowTop, 0, windowBottom)
+  skyGrad.addColorStop(0, '#060818')
+  skyGrad.addColorStop(0.5, '#0a0f28')
+  skyGrad.addColorStop(1, '#0e1430')
+  ctx.fillStyle = skyGrad
+  ctx.fillRect(0, windowTop, w, windowBottom)
 
-      // Wedge lines inside each panel
-      ctx.strokeStyle = `rgba(60, 55, 75, ${shade + 0.02})`
-      ctx.lineWidth = 0.5
-      for (let i = 0; i < 4; i++) {
-        const ly = py + 10 + i * 10
-        ctx.beginPath()
-        ctx.moveTo(px + 4, ly)
-        ctx.lineTo(px + panelW - 5, ly)
-        ctx.stroke()
+  // Window frame pillars
+  const pillarW = w * 0.015
+  const pillars = [0, w * 0.25, w * 0.5, w * 0.75, w]
+  ctx.fillStyle = '#0a0a12'
+  for (const px of pillars) {
+    ctx.fillRect(px - pillarW / 2, windowTop, pillarW, windowBottom)
+  }
+
+  // City skyline silhouette
+  ctx.fillStyle = '#0c1020'
+  const buildings = [
+    { x: w * 0.03, bw: w * 0.06, bh: windowBottom * 0.55 },
+    { x: w * 0.10, bw: w * 0.04, bh: windowBottom * 0.72 },
+    { x: w * 0.15, bw: w * 0.07, bh: windowBottom * 0.65 },
+    { x: w * 0.24, bw: w * 0.05, bh: windowBottom * 0.80 },
+    { x: w * 0.30, bw: w * 0.06, bh: windowBottom * 0.60 },
+    { x: w * 0.37, bw: w * 0.04, bh: windowBottom * 0.50 },
+    { x: w * 0.42, bw: w * 0.08, bh: windowBottom * 0.75 },
+    { x: w * 0.52, bw: w * 0.05, bh: windowBottom * 0.85 },
+    { x: w * 0.58, bw: w * 0.06, bh: windowBottom * 0.62 },
+    { x: w * 0.65, bw: w * 0.07, bh: windowBottom * 0.70 },
+    { x: w * 0.74, bw: w * 0.04, bh: windowBottom * 0.58 },
+    { x: w * 0.79, bw: w * 0.06, bh: windowBottom * 0.78 },
+    { x: w * 0.86, bw: w * 0.05, bh: windowBottom * 0.65 },
+    { x: w * 0.92, bw: w * 0.07, bh: windowBottom * 0.55 },
+  ]
+  for (const b of buildings) {
+    ctx.fillRect(b.x, windowBottom - b.bh, b.bw, b.bh)
+  }
+
+  // Lit windows on buildings
+  ctx.fillStyle = 'rgba(255, 220, 120, 0.4)'
+  for (const b of buildings) {
+    const cols = Math.floor(b.bw / (w * 0.012))
+    const rows = Math.floor(b.bh / (windowBottom * 0.08))
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (Math.sin(b.x * 7 + r * 3.7 + c * 5.3) > 0.1) {
+          const wx = b.x + 3 + c * (b.bw / cols)
+          const wy = windowBottom - b.bh + 5 + r * (b.bh / rows)
+          ctx.globalAlpha = 0.2 + Math.abs(Math.sin(b.x + r + c)) * 0.4
+          ctx.fillRect(wx, wy, w * 0.006, windowBottom * 0.03)
+        }
       }
     }
   }
+  ctx.globalAlpha = 1
+
+  // Horizon glow
+  const horizonGlow = ctx.createLinearGradient(0, windowBottom * 0.7, 0, windowBottom)
+  horizonGlow.addColorStop(0, 'rgba(30, 40, 80, 0)')
+  horizonGlow.addColorStop(1, 'rgba(40, 55, 100, 0.15)')
+  ctx.fillStyle = horizonGlow
+  ctx.fillRect(0, windowBottom * 0.7, w, windowBottom * 0.3)
 }
 
-function drawStudioMonitors(ctx: CanvasRenderingContext2D, w: number, h: number, time: number) {
-  const monitors = [
-    { x: w * 0.15, y: h * 0.08, mw: w * 0.12, mh: h * 0.1 },
-    { x: w * 0.85, y: h * 0.08, mw: w * 0.12, mh: h * 0.1 },
-  ]
+function drawBrandingScreen(ctx: CanvasRenderingContext2D, w: number, h: number, time: number) {
+  const sx = w * 0.3
+  const sy = h * 0.06
+  const sw = w * 0.4
+  const sh = h * 0.18
 
-  for (const m of monitors) {
-    // Monitor bezel
-    ctx.fillStyle = '#0a0a0e'
-    ctx.strokeStyle = 'rgba(60, 60, 80, 0.4)'
-    ctx.lineWidth = 2
-    const rx = m.x - m.mw / 2
-    const ry = m.y
-    ctx.beginPath()
-    ctx.roundRect(rx - 3, ry - 3, m.mw + 6, m.mh + 6, 3)
-    ctx.fill()
-    ctx.stroke()
+  // Screen bezel
+  ctx.fillStyle = '#0a0a0e'
+  ctx.beginPath()
+  ctx.roundRect(sx - 4, sy - 4, sw + 8, sh + 8, 4)
+  ctx.fill()
 
-    // Screen
-    ctx.fillStyle = '#080812'
-    ctx.fillRect(rx, ry, m.mw, m.mh)
+  // Gold trim
+  ctx.strokeStyle = 'rgba(212, 168, 83, 0.4)'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.roundRect(sx - 4, sy - 4, sw + 8, sh + 8, 4)
+  ctx.stroke()
 
-    // Waveform visualization
-    ctx.strokeStyle = 'rgba(74, 158, 168, 0.6)'
+  // Screen background — deep teal gradient
+  const screenGrad = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh)
+  screenGrad.addColorStop(0, '#0a2a30')
+  screenGrad.addColorStop(0.5, '#0e3540')
+  screenGrad.addColorStop(1, '#0a2a30')
+  ctx.fillStyle = screenGrad
+  ctx.fillRect(sx, sy, sw, sh)
+
+  // Animated subtle pattern
+  ctx.globalAlpha = 0.05
+  for (let i = 0; i < 8; i++) {
+    const lineX = sx + (i * sw / 8) + Math.sin(time * 0.5 + i) * 10
+    ctx.strokeStyle = 'rgba(74, 175, 184, 0.3)'
     ctx.lineWidth = 1
     ctx.beginPath()
-    const midY = ry + m.mh / 2
-    for (let i = 0; i < m.mw; i += 2) {
-      const amp = Math.sin((i + time * 80) * 0.08) * Math.sin((i + time * 30) * 0.03) * m.mh * 0.3
-      if (i === 0) ctx.moveTo(rx + i, midY + amp)
-      else ctx.lineTo(rx + i, midY + amp)
-    }
+    ctx.moveTo(lineX, sy)
+    ctx.lineTo(lineX + sw * 0.05, sy + sh)
     ctx.stroke()
-
-    // Level bars
-    ctx.fillStyle = 'rgba(74, 158, 168, 0.3)'
-    for (let b = 0; b < 6; b++) {
-      const bh = (Math.sin(time * 3 + b * 1.2) * 0.5 + 0.5) * m.mh * 0.7
-      ctx.fillRect(rx + m.mw - 14 + b * 2, ry + m.mh - bh - 2, 1.5, bh)
-    }
   }
+  ctx.globalAlpha = 1
+
+  // "UPFRONT 360°" main title
+  ctx.fillStyle = '#d4a853'
+  ctx.font = `bold ${Math.min(sw * 0.1, 28)}px sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('UPFRONT 360°', sx + sw / 2, sy + sh * 0.35)
+
+  // "WITH TIFF & RECO" subtitle
+  ctx.fillStyle = 'rgba(212, 168, 83, 0.7)'
+  ctx.font = `bold ${Math.min(sw * 0.045, 12)}px sans-serif`
+  ctx.fillText('WITH TIFF & RECO', sx + sw / 2, sy + sh * 0.55)
+
+  // Tagline
+  ctx.fillStyle = 'rgba(200, 210, 220, 0.5)'
+  ctx.font = `italic ${Math.min(sw * 0.035, 10)}px sans-serif`
+  ctx.fillText('Real News. Real Perspectives. Real People.', sx + sw / 2, sy + sh * 0.75)
+
+  // Subtle glow behind screen
+  const screenGlow = ctx.createRadialGradient(sx + sw / 2, sy + sh / 2, 10, sx + sw / 2, sy + sh / 2, sw * 0.6)
+  screenGlow.addColorStop(0, 'rgba(74, 175, 184, 0.06)')
+  screenGlow.addColorStop(1, 'rgba(74, 175, 184, 0)')
+  ctx.fillStyle = screenGlow
+  ctx.fillRect(sx - sw * 0.2, sy - sh * 0.3, sw * 1.4, sh * 1.6)
 }
 
-function drawMicrophone(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, facingRight: boolean) {
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.scale(scale, scale)
-  if (facingRight) ctx.scale(-1, 1)
+function drawNewsDesk(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const deskY = h * 0.62
+  const deskH = h * 0.14
+  const curveDepth = h * 0.03
 
-  // Boom arm (from above)
-  ctx.strokeStyle = '#2a2a35'
-  ctx.lineWidth = 3
+  // Desk shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
   ctx.beginPath()
-  ctx.moveTo(0, -180)
-  ctx.quadraticCurveTo(15, -120, 10, -40)
-  ctx.stroke()
-
-  // Shock mount ring
-  ctx.strokeStyle = '#3a3a45'
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.ellipse(10, -40, 16, 8, 0, 0, Math.PI * 2)
-  ctx.stroke()
-
-  // Mic body (large diaphragm condenser)
-  const gradient = ctx.createLinearGradient(0, -70, 20, -70)
-  gradient.addColorStop(0, '#3a3a42')
-  gradient.addColorStop(0.3, '#52525e')
-  gradient.addColorStop(0.7, '#3a3a42')
-  gradient.addColorStop(1, '#2a2a32')
-  ctx.fillStyle = gradient
-  ctx.beginPath()
-  ctx.roundRect(0, -75, 20, 55, 6)
+  ctx.ellipse(w / 2, deskY + deskH + 5, w * 0.48, 8, 0, 0, Math.PI * 2)
   ctx.fill()
 
-  // Mic grille
-  ctx.fillStyle = '#28282e'
+  // Main desk body — dark wood/composite
+  const deskGrad = ctx.createLinearGradient(0, deskY, 0, deskY + deskH)
+  deskGrad.addColorStop(0, '#1a1820')
+  deskGrad.addColorStop(0.3, '#22202a')
+  deskGrad.addColorStop(1, '#14121a')
+  ctx.fillStyle = deskGrad
+
   ctx.beginPath()
-  ctx.roundRect(2, -73, 16, 25, [5, 5, 0, 0])
-  ctx.fill()
-
-  // Grille mesh dots
-  ctx.fillStyle = 'rgba(80, 80, 95, 0.4)'
-  for (let gx = 0; gx < 4; gx++) {
-    for (let gy = 0; gy < 6; gy++) {
-      ctx.beginPath()
-      ctx.arc(5 + gx * 4, -70 + gy * 4, 1, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  }
-
-  // Pop filter (circle of mesh)
-  ctx.strokeStyle = 'rgba(100, 100, 120, 0.25)'
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.ellipse(-15, -55, 22, 22, 0, 0, Math.PI * 2)
-  ctx.stroke()
-  // Mesh cross-hatching inside pop filter
-  ctx.strokeStyle = 'rgba(100, 100, 120, 0.08)'
-  for (let i = -18; i < 18; i += 4) {
-    ctx.beginPath()
-    ctx.moveTo(-15 + i, -55 - 20)
-    ctx.lineTo(-15 + i, -55 + 20)
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.moveTo(-15 - 20, -55 + i)
-    ctx.lineTo(-15 + 20, -55 + i)
-    ctx.stroke()
-  }
-
-  ctx.restore()
-}
-
-function drawScriptStand(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.scale(scale, scale)
-
-  // Stand pole
-  ctx.strokeStyle = '#2a2a32'
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.moveTo(0, 0)
-  ctx.lineTo(0, 60)
-  ctx.stroke()
-
-  // Base
-  ctx.strokeStyle = '#2a2a32'
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.moveTo(-15, 60)
-  ctx.lineTo(15, 60)
-  ctx.stroke()
-
-  // Script holder (angled)
-  ctx.fillStyle = 'rgba(30, 30, 40, 0.8)'
-  ctx.beginPath()
-  ctx.moveTo(-18, -5)
-  ctx.lineTo(18, -5)
-  ctx.lineTo(16, -30)
-  ctx.lineTo(-16, -30)
+  ctx.moveTo(w * 0.05, deskY)
+  ctx.quadraticCurveTo(w * 0.5, deskY - curveDepth, w * 0.95, deskY)
+  ctx.lineTo(w * 0.95, deskY + deskH)
+  ctx.quadraticCurveTo(w * 0.5, deskY + deskH + curveDepth * 0.5, w * 0.05, deskY + deskH)
   ctx.closePath()
   ctx.fill()
 
-  // Paper on the stand
-  ctx.fillStyle = 'rgba(220, 215, 200, 0.12)'
-  ctx.fillRect(-14, -28, 28, 22)
+  // Bold outline on desk
+  ctx.strokeStyle = '#0a0a0e'
+  ctx.lineWidth = 2.5
+  ctx.stroke()
 
-  // Text lines
-  ctx.fillStyle = 'rgba(80, 80, 90, 0.2)'
-  for (let i = 0; i < 4; i++) {
-    ctx.fillRect(-10, -24 + i * 5, 20, 1.5)
-  }
+  // Teal LED accent strip along desk front edge
+  const ledGrad = ctx.createLinearGradient(w * 0.08, 0, w * 0.92, 0)
+  ledGrad.addColorStop(0, 'rgba(74, 175, 184, 0.1)')
+  ledGrad.addColorStop(0.2, 'rgba(74, 175, 184, 0.7)')
+  ledGrad.addColorStop(0.5, 'rgba(90, 200, 210, 0.9)')
+  ledGrad.addColorStop(0.8, 'rgba(74, 175, 184, 0.7)')
+  ledGrad.addColorStop(1, 'rgba(74, 175, 184, 0.1)')
+  ctx.strokeStyle = ledGrad
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.moveTo(w * 0.08, deskY + deskH - 2)
+  ctx.quadraticCurveTo(w * 0.5, deskY + deskH + curveDepth * 0.5 - 2, w * 0.92, deskY + deskH - 2)
+  ctx.stroke()
 
-  ctx.restore()
+  // LED glow below
+  const ledGlow = ctx.createLinearGradient(0, deskY + deskH, 0, deskY + deskH + 20)
+  ledGlow.addColorStop(0, 'rgba(74, 175, 184, 0.15)')
+  ledGlow.addColorStop(1, 'rgba(74, 175, 184, 0)')
+  ctx.fillStyle = ledGlow
+  ctx.fillRect(w * 0.1, deskY + deskH, w * 0.8, 20)
+
+  // Gold trim line along desk top
+  ctx.strokeStyle = 'rgba(212, 168, 83, 0.35)'
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.moveTo(w * 0.07, deskY + 1)
+  ctx.quadraticCurveTo(w * 0.5, deskY - curveDepth + 1, w * 0.93, deskY + 1)
+  ctx.stroke()
+
+  // Desk surface highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.02)'
+  ctx.beginPath()
+  ctx.moveTo(w * 0.1, deskY + 2)
+  ctx.quadraticCurveTo(w * 0.5, deskY - curveDepth + 2, w * 0.9, deskY + 2)
+  ctx.lineTo(w * 0.9, deskY + deskH * 0.3)
+  ctx.quadraticCurveTo(w * 0.5, deskY + deskH * 0.3 - curveDepth * 0.3, w * 0.1, deskY + deskH * 0.3)
+  ctx.closePath()
+  ctx.fill()
 }
 
-function drawCables(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  ctx.strokeStyle = 'rgba(25, 25, 35, 0.4)'
-  ctx.lineWidth = 2.5
-  ctx.lineCap = 'round'
+function drawDeskMicrophones(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const deskY = h * 0.62
+  const micPositions = [
+    { x: w * 0.28, facingRight: true },
+    { x: w * 0.72, facingRight: false },
+  ]
 
-  // Cable from left mic
+  for (const mic of micPositions) {
+    ctx.save()
+    ctx.translate(mic.x, deskY - 5)
+    if (mic.facingRight) ctx.scale(-1, 1)
+
+    const scale = Math.min(w, h) * 0.0012
+
+    // Stand base
+    ctx.fillStyle = '#1a1a22'
+    ctx.beginPath()
+    ctx.ellipse(0, 0, 12 * scale, 4 * scale, 0, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Stand arm
+    ctx.strokeStyle = '#2a2a35'
+    ctx.lineWidth = 2.5 * scale
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(-5 * scale, -40 * scale)
+    ctx.lineTo(-8 * scale, -55 * scale)
+    ctx.stroke()
+
+    // Mic body (condenser style)
+    const micGrad = ctx.createLinearGradient(-12 * scale, -70 * scale, 0, -70 * scale)
+    micGrad.addColorStop(0, '#3a3a42')
+    micGrad.addColorStop(0.4, '#52525e')
+    micGrad.addColorStop(1, '#2a2a32')
+    ctx.fillStyle = micGrad
+    ctx.beginPath()
+    ctx.roundRect(-14 * scale, -80 * scale, 12 * scale, 35 * scale, 4 * scale)
+    ctx.fill()
+
+    // Grille
+    ctx.fillStyle = '#28282e'
+    ctx.beginPath()
+    ctx.roundRect(-13 * scale, -78 * scale, 10 * scale, 16 * scale, [3 * scale, 3 * scale, 0, 0])
+    ctx.fill()
+
+    // Grille dots
+    ctx.fillStyle = 'rgba(80, 80, 95, 0.4)'
+    for (let gx = 0; gx < 3; gx++) {
+      for (let gy = 0; gy < 4; gy++) {
+        ctx.beginPath()
+        ctx.arc(-10 * scale + gx * 3 * scale, -75 * scale + gy * 3.5 * scale, 0.8 * scale, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+
+    ctx.restore()
+  }
+}
+
+function drawDeskProps(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const deskY = h * 0.62
+
+  // Globe on left side
+  const globeX = w * 0.1
+  const globeY = deskY - 20
+  const globeR = Math.min(w, h) * 0.025
+
+  // Globe stand
+  ctx.fillStyle = '#c0a060'
+  ctx.fillRect(globeX - 1.5, globeY + globeR - 2, 3, 10)
   ctx.beginPath()
-  ctx.moveTo(w * 0.25, h * 0.75)
-  ctx.quadraticCurveTo(w * 0.2, h * 0.85, w * 0.08, h * 0.88)
+  ctx.ellipse(globeX, globeY + globeR + 8, 6, 2, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Globe sphere
+  const globeGrad = ctx.createRadialGradient(globeX - 3, globeY - 3, 2, globeX, globeY, globeR)
+  globeGrad.addColorStop(0, '#2a5a6a')
+  globeGrad.addColorStop(0.6, '#1a3a4a')
+  globeGrad.addColorStop(1, '#0a2a3a')
+  ctx.fillStyle = globeGrad
+  ctx.beginPath()
+  ctx.arc(globeX, globeY, globeR, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(212, 168, 83, 0.4)'
+  ctx.lineWidth = 1
   ctx.stroke()
 
-  // Cable from right mic
+  // Globe meridians
+  ctx.strokeStyle = 'rgba(100, 180, 160, 0.3)'
+  ctx.lineWidth = 0.5
   ctx.beginPath()
-  ctx.moveTo(w * 0.75, h * 0.75)
-  ctx.quadraticCurveTo(w * 0.8, h * 0.85, w * 0.92, h * 0.88)
+  ctx.ellipse(globeX, globeY, globeR * 0.4, globeR, 0.3, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.ellipse(globeX, globeY, globeR, globeR * 0.4, 0, 0, Math.PI * 2)
   ctx.stroke()
 
-  // Cross cable
-  ctx.strokeStyle = 'rgba(25, 25, 35, 0.2)'
-  ctx.lineWidth = 2
+  // Crystal/diamond piece on right side
+  const crystalX = w * 0.9
+  const crystalY = deskY - 15
+  const cs = Math.min(w, h) * 0.015
+
+  ctx.fillStyle = 'rgba(180, 200, 220, 0.3)'
   ctx.beginPath()
-  ctx.moveTo(w * 0.3, h * 0.9)
-  ctx.quadraticCurveTo(w * 0.5, h * 0.92, w * 0.7, h * 0.9)
+  ctx.moveTo(crystalX, crystalY - cs * 2)
+  ctx.lineTo(crystalX + cs, crystalY - cs * 0.5)
+  ctx.lineTo(crystalX + cs * 0.6, crystalY + cs)
+  ctx.lineTo(crystalX - cs * 0.6, crystalY + cs)
+  ctx.lineTo(crystalX - cs, crystalY - cs * 0.5)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(200, 220, 240, 0.4)'
+  ctx.lineWidth = 1
   ctx.stroke()
+
+  // Crystal sparkle
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.4)'
+  ctx.beginPath()
+  ctx.arc(crystalX - cs * 0.3, crystalY - cs, 1.5, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Gold coffee mugs
+  for (const mugX of [w * 0.2, w * 0.8]) {
+    const mugY = deskY - 8
+    const mugW = 8
+    const mugH = 10
+
+    // Mug body
+    ctx.fillStyle = '#c0a060'
+    ctx.beginPath()
+    ctx.roundRect(mugX - mugW / 2, mugY - mugH, mugW, mugH, [0, 0, 2, 2])
+    ctx.fill()
+
+    // Mug handle
+    ctx.strokeStyle = '#c0a060'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.arc(mugX + mugW / 2 + 2, mugY - mugH * 0.5, 3, -Math.PI / 2, Math.PI / 2)
+    ctx.stroke()
+
+    // Crown logo on mug
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'
+    ctx.lineWidth = 0.8
+    ctx.beginPath()
+    ctx.moveTo(mugX - 3, mugY - mugH * 0.4)
+    ctx.lineTo(mugX - 2, mugY - mugH * 0.65)
+    ctx.lineTo(mugX, mugY - mugH * 0.5)
+    ctx.lineTo(mugX + 2, mugY - mugH * 0.65)
+    ctx.lineTo(mugX + 3, mugY - mugH * 0.4)
+    ctx.stroke()
+  }
+}
+
+function drawStudioLighting(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  // Key lights — warm amber pools from above
+  const lights = [
+    { x: w * 0.3, intensity: 0.08 },
+    { x: w * 0.7, intensity: 0.08 },
+    { x: w * 0.5, intensity: 0.04 },
+  ]
+
+  for (const light of lights) {
+    const gradient = ctx.createRadialGradient(light.x, h * 0.1, 0, light.x, h * 0.1, h * 0.5)
+    gradient.addColorStop(0, `rgba(255, 210, 150, ${light.intensity})`)
+    gradient.addColorStop(0.5, `rgba(255, 190, 120, ${light.intensity * 0.3})`)
+    gradient.addColorStop(1, 'rgba(255, 190, 120, 0)')
+    ctx.fillStyle = gradient
+    ctx.fillRect(light.x - h * 0.5, 0, h, h * 0.6)
+  }
+
+  // Ceiling light fixtures
+  for (const lx of [w * 0.25, w * 0.75]) {
+    ctx.fillStyle = '#1e1e28'
+    ctx.fillRect(lx - 10, 0, 20, 6)
+    ctx.fillStyle = '#16161e'
+    ctx.beginPath()
+    ctx.moveTo(lx - 12, 6)
+    ctx.lineTo(lx - 6, 14)
+    ctx.lineTo(lx + 6, 14)
+    ctx.lineTo(lx + 12, 6)
+    ctx.closePath()
+    ctx.fill()
+    ctx.fillStyle = 'rgba(255, 210, 140, 0.15)'
+    ctx.beginPath()
+    ctx.arc(lx, 11, 3, 0, Math.PI * 2)
+    ctx.fill()
+  }
 }
 
 function drawTallyLight(ctx: CanvasRenderingContext2D, w: number, _h: number, isRecording: boolean, time: number) {
   const tx = w / 2
   const ty = 18
 
-  // Housing
   ctx.fillStyle = '#1a1a22'
   ctx.beginPath()
   ctx.roundRect(tx - 45, ty - 10, 90, 20, 4)
@@ -238,26 +419,22 @@ function drawTallyLight(ctx: CanvasRenderingContext2D, w: number, _h: number, is
 
   if (isRecording) {
     const pulse = Math.sin(time * 4) * 0.3 + 0.7
-    // Red glow
     const glow = ctx.createRadialGradient(tx, ty, 0, tx, ty, 60)
     glow.addColorStop(0, `rgba(255, 50, 50, ${0.15 * pulse})`)
     glow.addColorStop(1, 'rgba(255, 50, 50, 0)')
     ctx.fillStyle = glow
     ctx.fillRect(tx - 60, ty - 30, 120, 60)
 
-    // Red circle
     ctx.fillStyle = `rgba(255, 40, 40, ${pulse})`
     ctx.beginPath()
     ctx.arc(tx - 25, ty, 5, 0, Math.PI * 2)
     ctx.fill()
 
-    // ON AIR text
     ctx.fillStyle = `rgba(255, 60, 60, ${pulse})`
     ctx.font = 'bold 10px sans-serif'
     ctx.textAlign = 'center'
     ctx.fillText('ON AIR', tx + 8, ty + 4)
   } else {
-    // Dim standby circle
     ctx.fillStyle = 'rgba(80, 30, 30, 0.4)'
     ctx.beginPath()
     ctx.arc(tx - 25, ty, 5, 0, Math.PI * 2)
@@ -270,161 +447,93 @@ function drawTallyLight(ctx: CanvasRenderingContext2D, w: number, _h: number, is
   }
 }
 
-function drawStudioLogo(ctx: CanvasRenderingContext2D, w: number, _h: number) {
-  // Backlit acrylic sign
-  const lx = w / 2
-  const ly = 55
-
-  // Glow behind
-  const glow = ctx.createRadialGradient(lx, ly, 0, lx, ly, 100)
-  glow.addColorStop(0, 'rgba(212, 168, 83, 0.06)')
-  glow.addColorStop(1, 'rgba(212, 168, 83, 0)')
-  ctx.fillStyle = glow
-  ctx.fillRect(lx - 100, ly - 20, 200, 40)
-
-  // Sign backing
-  ctx.fillStyle = 'rgba(20, 20, 30, 0.6)'
-  ctx.beginPath()
-  ctx.roundRect(lx - 80, ly - 12, 160, 24, 3)
-  ctx.fill()
-
-  // Text
-  ctx.fillStyle = 'rgba(212, 168, 83, 0.35)'
-  ctx.font = `bold ${Math.min(w * 0.018, 14)}px sans-serif`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText('UPFRONT 360°', lx, ly)
-
-  // Subtle edge light
-  ctx.strokeStyle = 'rgba(212, 168, 83, 0.1)'
+function drawGoldTrim(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.strokeStyle = 'rgba(212, 168, 83, 0.15)'
   ctx.lineWidth = 1
+
+  // Ceiling trim
   ctx.beginPath()
-  ctx.roundRect(lx - 80, ly - 12, 160, 24, 3)
+  ctx.moveTo(0, h * 0.01)
+  ctx.lineTo(w, h * 0.01)
   ctx.stroke()
-}
 
-function drawStudioLighting(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  // Key lights from above — warm amber pools
-  const lights = [
-    { x: w * 0.3, intensity: 0.06 },
-    { x: w * 0.7, intensity: 0.06 },
-    { x: w * 0.5, intensity: 0.04 },
-  ]
-
-  for (const light of lights) {
-    const gradient = ctx.createRadialGradient(light.x, 0, 0, light.x, 0, h * 0.6)
-    gradient.addColorStop(0, `rgba(255, 220, 160, ${light.intensity})`)
-    gradient.addColorStop(0.5, `rgba(255, 200, 130, ${light.intensity * 0.3})`)
-    gradient.addColorStop(1, 'rgba(255, 200, 130, 0)')
-    ctx.fillStyle = gradient
-    ctx.fillRect(light.x - h * 0.6, 0, h * 1.2, h * 0.6)
-  }
-
-  // Light fixtures (hanging)
-  for (const lx of [w * 0.3, w * 0.7]) {
-    // Fixture body
-    ctx.fillStyle = '#1e1e28'
-    ctx.fillRect(lx - 12, 0, 24, 8)
-    // Barn doors
-    ctx.fillStyle = '#16161e'
+  // Side trim pillars
+  for (const side of [w * 0.02, w * 0.98]) {
     ctx.beginPath()
-    ctx.moveTo(lx - 15, 8)
-    ctx.lineTo(lx - 8, 18)
-    ctx.lineTo(lx + 8, 18)
-    ctx.lineTo(lx + 15, 8)
-    ctx.closePath()
-    ctx.fill()
-    // Warm bulb glow
-    ctx.fillStyle = 'rgba(255, 210, 140, 0.15)'
-    ctx.beginPath()
-    ctx.arc(lx, 14, 4, 0, Math.PI * 2)
-    ctx.fill()
+    ctx.moveTo(side, 0)
+    ctx.lineTo(side, h * 0.45)
+    ctx.stroke()
   }
 }
 
-function drawBoothWindow(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  // Glass reflection overlay at top — looking through control room glass
-  const glassH = h * 0.03
-  ctx.fillStyle = 'rgba(140, 160, 200, 0.03)'
-  ctx.fillRect(0, 0, w, glassH)
+function drawFloor(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const floorY = h * 0.78
+  const floorGrad = ctx.createLinearGradient(0, floorY, 0, h)
+  floorGrad.addColorStop(0, '#10101a')
+  floorGrad.addColorStop(0.5, '#0c0c14')
+  floorGrad.addColorStop(1, '#08080e')
+  ctx.fillStyle = floorGrad
+  ctx.fillRect(0, floorY, w, h - floorY)
 
-  // Subtle glass edge line
-  ctx.strokeStyle = 'rgba(140, 160, 200, 0.08)'
+  // Floor edge
+  ctx.strokeStyle = 'rgba(60, 60, 80, 0.1)'
   ctx.lineWidth = 1
   ctx.beginPath()
-  ctx.moveTo(0, glassH)
-  ctx.lineTo(w, glassH)
+  ctx.moveTo(0, floorY)
+  ctx.lineTo(w, floorY)
   ctx.stroke()
 
-  // Reflection streak
-  ctx.save()
-  ctx.globalAlpha = 0.02
-  const refGrad = ctx.createLinearGradient(0, 0, w, glassH)
-  refGrad.addColorStop(0, 'transparent')
-  refGrad.addColorStop(0.3, 'rgba(200, 220, 255, 1)')
-  refGrad.addColorStop(0.5, 'transparent')
-  refGrad.addColorStop(0.7, 'rgba(200, 220, 255, 0.5)')
-  refGrad.addColorStop(1, 'transparent')
-  ctx.fillStyle = refGrad
-  ctx.fillRect(0, 0, w, glassH)
-  ctx.restore()
+  // Subtle floor reflection of teal LED
+  const floorGlow = ctx.createRadialGradient(w / 2, floorY + 5, 10, w / 2, floorY + 5, w * 0.4)
+  floorGlow.addColorStop(0, 'rgba(74, 175, 184, 0.04)')
+  floorGlow.addColorStop(1, 'rgba(74, 175, 184, 0)')
+  ctx.fillStyle = floorGlow
+  ctx.fillRect(0, floorY, w, h * 0.1)
 }
 
 function drawStudioBackground(ctx: CanvasRenderingContext2D, w: number, h: number, isRecording: boolean, time: number) {
-  // Dark gradient background (sound booth walls)
+  // Base dark studio fill
   const bg = ctx.createLinearGradient(0, 0, 0, h)
-  bg.addColorStop(0, '#0e0e16')
-  bg.addColorStop(0.4, '#111119')
-  bg.addColorStop(0.7, '#0d0d14')
-  bg.addColorStop(1, '#0a0a10')
+  bg.addColorStop(0, '#08081a')
+  bg.addColorStop(0.3, '#0c0c1e')
+  bg.addColorStop(0.6, '#0a0a16')
+  bg.addColorStop(1, '#060610')
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, w, h)
 
-  // Acoustic foam panels on walls
-  drawAcousticPanels(ctx, w, h)
+  // Floor-to-ceiling windows with city skyline
+  drawCitySkylightWindows(ctx, w, h)
 
-  // Studio floor (dark carpet/rubber)
-  const floorGrad = ctx.createLinearGradient(0, h * 0.78, 0, h)
-  floorGrad.addColorStop(0, '#12121a')
-  floorGrad.addColorStop(1, '#0a0a10')
-  ctx.fillStyle = floorGrad
-  ctx.fillRect(0, h * 0.78, w, h * 0.22)
+  // Studio wall behind desk (below windows)
+  const wallGrad = ctx.createLinearGradient(0, h * 0.44, 0, h * 0.78)
+  wallGrad.addColorStop(0, '#0e0e1a')
+  wallGrad.addColorStop(1, '#12121e')
+  ctx.fillStyle = wallGrad
+  ctx.fillRect(0, h * 0.44, w, h * 0.34)
 
-  // Floor edge line
-  ctx.strokeStyle = 'rgba(80, 80, 100, 0.1)'
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.moveTo(0, h * 0.78)
-  ctx.lineTo(w, h * 0.78)
-  ctx.stroke()
+  // Gold trim throughout
+  drawGoldTrim(ctx, w, h)
 
-  // Cables on floor
-  drawCables(ctx, w, h)
+  // Branding screen
+  drawBrandingScreen(ctx, w, h, time)
 
   // Studio lighting from above
   drawStudioLighting(ctx, w, h)
 
-  // Studio monitors on back wall
-  drawStudioMonitors(ctx, w, h, time)
+  // Floor
+  drawFloor(ctx, w, h)
 
-  // Backlit UPFRONT 360° sign
-  drawStudioLogo(ctx, w, h)
+  // News desk
+  drawNewsDesk(ctx, w, h)
 
-  // Microphones (in front of character positions)
-  const micScale = Math.min(w, h) * 0.003
-  drawMicrophone(ctx, w * 0.22, h * 0.42, micScale, false)
-  drawMicrophone(ctx, w * 0.78, h * 0.42, micScale, true)
+  // Desk props (globe, crystal, mugs)
+  drawDeskProps(ctx, w, h)
 
-  // Script stands
-  const standScale = Math.min(w, h) * 0.0025
-  drawScriptStand(ctx, w * 0.18, h * 0.6, standScale)
-  drawScriptStand(ctx, w * 0.82, h * 0.6, standScale)
+  // Desk microphones
+  drawDeskMicrophones(ctx, w, h)
 
   // Tally light
   drawTallyLight(ctx, w, h, isRecording, time)
-
-  // Booth window glass effect (top overlay)
-  drawBoothWindow(ctx, w, h)
 }
 
 interface CameraTransform {
@@ -493,10 +602,7 @@ export default function Stage({ frame, camera, width, height, isRecording = fals
     const charScale = Math.min(width, height) * 0.0025
     const charY = height * 0.52
 
-    // Draw Tiff (left)
     drawCharacter(ctx, tiffState, width * 0.3, charY, charScale, false)
-
-    // Draw Reco (right)
     drawCharacter(ctx, recoState, width * 0.7, charY, charScale, true)
 
     ctx.restore()
