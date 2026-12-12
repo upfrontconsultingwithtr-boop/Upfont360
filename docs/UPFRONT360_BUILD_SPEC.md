@@ -31,6 +31,8 @@ Every mode must expose an Other / Custom option and preserve the same review, pe
 7. **Asynchronous Recording**. Record turns separately, save takes locally or to the private project, review, replace, reorder, and export later. No co-presence is required.
 8. **Virtual Guest Appearances**. Guests can participate live, asynchronously, or through an authorized voice/likeness package. The system must record consent and display guest AI disclosure when applicable.
 
+9. **Video or Audio to Simulated TV Show**. The user can provide a prerecorded video, an audio recording, or both. The system analyzes the media, identifies speakers, transcribes the conversation, detects pauses, filler words, crosstalk, false starts, noise, and unusable sections, then creates an editable simulated television episode. It can preserve the original people, map them to authorized illustrated characters, or use the Tiff and Reco studio hosts where permissions allow. Every automatic edit must be reviewable and reversible.
+
 ## Core workflow
 
 1. Create a private project and choose a mode.
@@ -43,6 +45,14 @@ Every mode must expose an Other / Custom option and preserve the same review, pe
 8. Review the episode on a timeline. Edit script, captions, timing, takes, host assignment, camera shots, music, and transitions.
 9. Run release checks. The system blocks publishing until required checks are acknowledged.
 10. Export a high-quality episode with captions, an AI disclosure, credits, and an editable project manifest.
+
+### Prerecorded media transformation workflow
+
+Support prerecorded video only, audio only, or synchronized video plus audio. Provide local-first ingest with a clear privacy state and progress indicator, speaker diarization, transcript creation, word timing, optional separation of overlapping speakers, and detection of silence, long pauses, filler words, repeated phrases, false starts, clipping, hum, background noise, and camera or continuity problems.
+
+Create an editable edit decision list showing every suggested cut, replacement, cleanup, and transition. Approved unusable sections can be removed with audio crossfades, room-tone repair, caption retiming, and visual-continuity handling. The system can select wide shots, close-ups, over-the-shoulder views, reaction shots, B-roll placeholders, lower thirds, title cards, and transitions.
+
+The resulting cut should have a simulated TV-show structure with a cold open, intro, host handoff, topic segments, conversation or debate beats, positive-news segment, break markers, outro, credits, captions, and AI disclosure. Include professional loudness normalization, noise reduction, de-essing, EQ, compression, limiting, and export presets. Automatic cleanup is reversible, and no meaningful content may be silently deleted.
 
 ## Character performance system
 
