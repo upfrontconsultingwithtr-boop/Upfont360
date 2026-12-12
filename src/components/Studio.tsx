@@ -104,7 +104,7 @@ export default function Studio() {
   const isTablet = bp === 'tablet'
 
   return (
-    <div className="h-[100dvh] flex flex-col bg-[#0a0a0f] text-studio-text overflow-hidden">
+    <div className="studio-shell h-[100dvh] flex flex-col bg-[#0a0a0f] text-studio-text overflow-hidden">
       {/* Header */}
       <header className="flex items-center px-2 sm:px-4 py-1.5 bg-[#0e0e16] border-b border-studio-border shrink-0">
         <div className="flex items-center gap-1.5 sm:gap-2.5">
@@ -182,7 +182,7 @@ export default function Studio() {
       <div className={`flex-1 flex min-h-0 ${isMobile ? 'flex-col' : ''}`}>
         {/* Left: Script — hidden on mobile unless selected, hidden on tablet */}
         {!isMobile && !isTablet && (
-          <div className="w-60 shrink-0 p-1.5 overflow-hidden flex flex-col">
+          <div className="studio-script-panel w-60 shrink-0 p-1.5 overflow-hidden flex flex-col">
             <Teleprompter manifest={manifest} currentTurnIndex={playback.currentTurnIndex} />
           </div>
         )}
@@ -194,7 +194,7 @@ export default function Studio() {
 
         {/* Center: Stage + Controls + Timeline */}
         {(!isMobile || mobilePanel === 'stage') && (
-          <div className="flex-1 flex flex-col min-w-0 p-1.5 gap-1.5">
+          <div className="studio-main-stage flex-1 flex flex-col min-w-0 p-1.5 gap-1.5">
             <div className="flex-1 relative min-h-0 flex flex-col">
               {/* Booth label */}
               <div className="flex items-center gap-2 px-2 py-1 shrink-0">
@@ -322,7 +322,7 @@ export default function Studio() {
 
         {/* Right: Director Panel — hidden on mobile unless selected */}
         {!isMobile && !isTablet && (
-          <div className="w-52 shrink-0 p-1.5">
+          <div className="studio-director-panel w-52 shrink-0 p-1.5">
             <DirectorPanel
               currentCamera={currentCamera}
               currentSpeaker={currentTurn?.speaker ?? null}
