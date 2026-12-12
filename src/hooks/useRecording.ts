@@ -25,6 +25,8 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const analyserRef = useRef<AnalyserNode | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const recordStreamRef = useRef<MediaStream | null>(null)
+  const audioContextRef = useRef<AudioContext | null>(null)
   const chunksRef = useRef<Blob[]>([])
   const rafRef = useRef<number>(0)
   const startTimeRef = useRef<number>(0)
@@ -53,6 +55,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
       streamRef.current = stream
 
       const audioCtx = new AudioContext()
+      audioContextRef.current = audioCtx
       const source = audioCtx.createMediaStreamSource(stream)
       const analyser = audioCtx.createAnalyser()
       analyser.fftSize = 64
@@ -68,6 +71,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
         ...(canvasStream?.getVideoTracks() ?? []),
         ...mixedAudio.stream.getAudioTracks(),
       ])
+      recordStreamRef.current = recordStream
 
       await lipSyncEngineRef.current.connect(stream)
 
@@ -89,6 +93,10 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
           audioLevels: new Array(32).fill(0),
           lipSync: { viseme: 'rest', weight: 0, energy: 0 },
         }))
+        recordStream.getTracks().forEach(track => track.stop())
+        if (audioCtx.state !== 'closed') void audioCtx.close()
+        recordStreamRef.current = null
+        audioContextRef.current = null
       }
 
       mediaRecorderRef.current = recorder
@@ -98,6 +106,14 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
       rafRef.current = requestAnimationFrame(updateLevels)
     } catch {
       console.error('Microphone access denied')
+      streamRef.current?.getTracks().forEach(t => t.stop())
+      streamRef.current = null
+      recordStreamRef.current?.getTracks().forEach(t => t.stop())
+      recordStreamRef.current = null
+      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+        void audioContextRef.current.close()
+      }
+      audioContextRef.current = null
     }
   }, [updateLevels])
 
@@ -106,6 +122,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
       mediaRecorderRef.current.stop()
     }
     streamRef.current?.getTracks().forEach(t => t.stop())
+    streamRef.current = null
     cancelAnimationFrame(rafRef.current)
     lipSyncEngineRef.current.disconnect()
   }, [])
@@ -142,6 +159,10 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
     return () => {
       cancelAnimationFrame(rafRef.current)
       streamRef.current?.getTracks().forEach(t => t.stop())
+      recordStreamRef.current?.getTracks().forEach(t => t.stop())
+      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+        void audioContextRef.current.close()
+      }
       lipSyncEngineRef.current.disconnect()
     }
   }, [])
