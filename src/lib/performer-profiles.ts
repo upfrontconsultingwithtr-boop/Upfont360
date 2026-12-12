@@ -23,6 +23,9 @@ export interface PerformerProfile {
     eyeshadow?: string
     blazer?: string
   }
+  hairDirection: string
+  wardrobeDirection: string
+  signatureDetails: string[]
   motion: {
     breathRate: number
     blinkRate: number
@@ -41,9 +44,12 @@ export const PERFORMER_PROFILES: Record<'tiff' | 'reco', PerformerProfile> = {
     speaker: 'tiff',
     displayName: 'Tiff',
     referenceStatus: 'provisional',
+    hairDirection: 'Side-swept blonde highlights with darker roots; preserve the eye and brow shapes and face shape from the approved reference.',
+    wardrobeDirection: 'Teal lapels over a dark blazer with a teal pendant; wardrobe supports likeness but never substitutes for the face.',
+    signatureDetails: ['berry-toned smile', 'teal pendant', 'teal lapels', 'side-swept blonde highlights'],
     palette: {
       skin: '#f0c8a0', skinHighlight: '#f8dabb', skinShadow: '#d4a87a',
-      hair: '#8a6a40', hairHighlight: '#c8a870', eyeWhite: '#f0ece6',
+      hair: '#5c3f2a', hairHighlight: '#d5ad62', eyeWhite: '#f0ece6',
       iris: '#6a7a50', pupil: '#1a2010', lips: '#8a2838', shirt: '#4aafb8',
       shirtAccent: '#3a9aa3', brow: '#7a5a38', accessory: '#c0a060',
       accessoryAccent: '#d4b878', glow: 'rgba(106, 175, 200, 0.18)',
@@ -55,6 +61,9 @@ export const PERFORMER_PROFILES: Record<'tiff' | 'reco', PerformerProfile> = {
     speaker: 'reco',
     displayName: 'Reco',
     referenceStatus: 'provisional',
+    hairDirection: 'Keep the full beard line and texture, eye shape, smile shape, and face proportions under the backward burgundy cap.',
+    wardrobeDirection: 'Dark jacket with warm metal accents; the cap and wardrobe must not carry the likeness by themselves.',
+    signatureDetails: ['full textured beard', 'backward burgundy cap', 'distinctive smile', 'warm metal accents'],
     palette: {
       skin: '#7a5536', skinHighlight: '#8d6648', skinShadow: '#5e3f25',
       hair: '#0d0d0d', hairHighlight: '#1a1a1a', eyeWhite: '#f0ece6',
