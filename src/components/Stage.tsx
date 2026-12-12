@@ -93,7 +93,7 @@ function drawBrandingScreen(ctx: CanvasRenderingContext2D, w: number, h: number,
   ctx.fill()
 
   // Gold trim
-  ctx.strokeStyle = 'rgba(212, 168, 83, 0.4)'
+  ctx.strokeStyle = 'rgba(255, 182, 39, 0.48)'
   ctx.lineWidth = 2
   ctx.beginPath()
   ctx.roundRect(sx - 4, sy - 4, sw + 8, sh + 8, 4)
@@ -121,21 +121,21 @@ function drawBrandingScreen(ctx: CanvasRenderingContext2D, w: number, h: number,
   ctx.globalAlpha = 1
 
   // "UPFRONT 360°" main title
-  ctx.fillStyle = '#d4a853'
+  ctx.fillStyle = '#FFB627'
   ctx.font = `bold ${Math.min(sw * 0.1, 28)}px sans-serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText('UPFRONT 360°', sx + sw / 2, sy + sh * 0.35)
 
   // "WITH TIFF & RECO" subtitle
-  ctx.fillStyle = 'rgba(212, 168, 83, 0.7)'
+  ctx.fillStyle = 'rgba(255, 182, 39, 0.82)'
   ctx.font = `bold ${Math.min(sw * 0.045, 12)}px sans-serif`
   ctx.fillText('WITH TIFF & RECO', sx + sw / 2, sy + sh * 0.55)
 
   // Tagline
   ctx.fillStyle = 'rgba(200, 210, 220, 0.5)'
   ctx.font = `italic ${Math.min(sw * 0.035, 10)}px sans-serif`
-  ctx.fillText('Real News. Real Perspectives. Real People.', sx + sw / 2, sy + sh * 0.75)
+  ctx.fillText('STEADY COURSE. STRONG SYSTEMS.', sx + sw / 2, sy + sh * 0.75)
 
   // Subtle glow behind screen
   const screenGlow = ctx.createRadialGradient(sx + sw / 2, sy + sh / 2, 10, sx + sw / 2, sy + sh / 2, sw * 0.6)
