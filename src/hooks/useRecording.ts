@@ -1,0 +1,130 @@
+'use client'
+import { useState, useRef, useCallback, useEffect } from 'react'
+import { TakeState } from '@/lib/types'
+
+interface RecordingState {
+  takeState: TakeState
+  audioBlob: Blob | null
+  audioUrl: string | null
+  audioLevels: number[]
+  duration: number
+}
+
+export function useRecording() {
+  const [state, setState] = useState<RecordingState>({
+    takeState: 'empty',
+    audioBlob: null,
+    audioUrl: null,
+    audioLevels: new Array(32).fill(0),
+    duration: 0,
+  })
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const analyserRef = useRef<AnalyserNode | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const chunksRef = useRef<Blob[]>([])
+  const rafRef = useRef<number>(0)
+  const startTimeRef = useRef<number>(0)
+
+  const updateLevels = useCallback(() => {
+    if (!analyserRef.current) return
+    const data = new Uint8Array(analyserRef.current.frequencyBinCount)
+    analyserRef.current.getByteFrequencyData(data)
+    const levels = Array.from(data.slice(0, 32)).map(v => v / 255)
+    setState(s => ({
+      ...s,
+      audioLevels: levels,
+      duration: Date.now() - startTimeRef.current,
+    }))
+    rafRef.current = requestAnimationFrame(updateLevels)
+  }, [])
+
+  const startRecording = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      streamRef.current = stream
+
+      const audioCtx = new AudioContext()
+      const source = audioCtx.createMediaStreamSource(stream)
+      const analyser = audioCtx.createAnalyser()
+      analyser.fftSize = 64
+      source.connect(analyser)
+      analyserRef.current = analyser
+
+      const recorder = new MediaRecorder(stream)
+      chunksRef.current = []
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data)
+      }
+      recorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: 'audio/webm' })
+        const url = URL.createObjectURL(blob)
+        setState(s => ({
+          ...s,
+          takeState: 'recorded',
+          audioBlob: blob,
+          audioUrl: url,
+          audioLevels: new Array(32).fill(0),
+        }))
+      }
+
+      mediaRecorderRef.current = recorder
+      startTimeRef.current = Date.now()
+      recorder.start(100)
+      setState(s => ({ ...s, takeState: 'recording', duration: 0 }))
+      rafRef.current = requestAnimationFrame(updateLevels)
+    } catch {
+      console.error('Microphone access denied')
+    }
+  }, [updateLevels])
+
+  const stopRecording = useCallback(() => {
+    if (mediaRecorderRef.current?.state === 'recording') {
+      mediaRecorderRef.current.stop()
+    }
+    streamRef.current?.getTracks().forEach(t => t.stop())
+    cancelAnimationFrame(rafRef.current)
+  }, [])
+
+  const keepTake = useCallback(() => {
+    setState(s => ({ ...s, takeState: 'kept' }))
+  }, [])
+
+  const retake = useCallback(() => {
+    if (state.audioUrl) URL.revokeObjectURL(state.audioUrl)
+    setState({
+      takeState: 'empty',
+      audioBlob: null,
+      audioUrl: null,
+      audioLevels: new Array(32).fill(0),
+      duration: 0,
+    })
+  }, [state.audioUrl])
+
+  const deleteTake = useCallback(() => {
+    if (state.audioUrl) URL.revokeObjectURL(state.audioUrl)
+    setState({
+      takeState: 'empty',
+      audioBlob: null,
+      audioUrl: null,
+      audioLevels: new Array(32).fill(0),
+      duration: 0,
+    })
+  }, [state.audioUrl])
+
+  useEffect(() => {
+    return () => {
+      cancelAnimationFrame(rafRef.current)
+      streamRef.current?.getTracks().forEach(t => t.stop())
+    }
+  }, [])
+
+  return {
+    ...state,
+    startRecording,
+    stopRecording,
+    keepTake,
+    retake,
+    deleteTake,
+  }
+}
