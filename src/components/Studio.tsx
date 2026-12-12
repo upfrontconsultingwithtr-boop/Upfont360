@@ -38,7 +38,8 @@ function useBreakpoint() {
 export default function Studio() {
   const manifest = useMemo(() => createDemoScene(), [])
   const playback = usePlayback(manifest)
-  const recording = useRecording()
+  const stageCanvasRef = useRef<HTMLCanvasElement>(null)
+  const recording = useRecording(stageCanvasRef)
   const stageContainerRef = useRef<HTMLDivElement>(null)
   const [stageDims, setStageDims] = useState({ width: 960, height: 540 })
   const [autoStarted, setAutoStarted] = useState(false)
@@ -235,6 +236,7 @@ export default function Studio() {
                   width={stageDims.width}
                   height={stageDims.height}
                   isRecording={isRecording}
+                  canvasRef={stageCanvasRef}
                 />
 
                 {/* Caption overlay */}
