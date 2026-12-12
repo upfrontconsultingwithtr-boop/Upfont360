@@ -36,20 +36,6 @@ body {
 
 .booth-viewport {
   animation: booth-glow 4s ease-in-out infinite;
-  background: #090f1a;
-  isolation: isolate;
-}
-
-.booth-viewport::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 2;
-  background:
-    linear-gradient(180deg, rgba(255,255,255,0.035), transparent 18%, transparent 78%, rgba(0,0,0,0.22)),
-    repeating-linear-gradient(0deg, rgba(120, 232, 236, 0.025) 0 1px, transparent 1px 4px);
-  mix-blend-mode: screen;
 }
 
 .timecode {
