@@ -1,6 +1,7 @@
 'use client'
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { TakeState } from '@/lib/types'
+import { VoiceLipSyncEngine, VoiceLipSyncState } from '@/lib/voice-lip-sync'
 
 interface RecordingState {
   takeState: TakeState
@@ -8,6 +9,7 @@ interface RecordingState {
   audioUrl: string | null
   audioLevels: number[]
   duration: number
+  lipSync: VoiceLipSyncState
 }
 
 export function useRecording() {
@@ -17,6 +19,7 @@ export function useRecording() {
     audioUrl: null,
     audioLevels: new Array(32).fill(0),
     duration: 0,
+    lipSync: { viseme: 'rest', weight: 0, energy: 0 },
   })
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
@@ -25,16 +28,21 @@ export function useRecording() {
   const chunksRef = useRef<Blob[]>([])
   const rafRef = useRef<number>(0)
   const startTimeRef = useRef<number>(0)
+  const lipSyncEngineRef = useRef<VoiceLipSyncEngine>(new VoiceLipSyncEngine())
 
   const updateLevels = useCallback(() => {
     if (!analyserRef.current) return
     const data = new Uint8Array(analyserRef.current.frequencyBinCount)
     analyserRef.current.getByteFrequencyData(data)
     const levels = Array.from(data.slice(0, 32)).map(v => v / 255)
+
+    const lipSync = lipSyncEngineRef.current.update()
+
     setState(s => ({
       ...s,
       audioLevels: levels,
       duration: Date.now() - startTimeRef.current,
+      lipSync,
     }))
     rafRef.current = requestAnimationFrame(updateLevels)
   }, [])
@@ -51,6 +59,8 @@ export function useRecording() {
       source.connect(analyser)
       analyserRef.current = analyser
 
+      await lipSyncEngineRef.current.connect(stream)
+
       const recorder = new MediaRecorder(stream)
       chunksRef.current = []
       recorder.ondataavailable = (e) => {
@@ -65,6 +75,7 @@ export function useRecording() {
           audioBlob: blob,
           audioUrl: url,
           audioLevels: new Array(32).fill(0),
+          lipSync: { viseme: 'rest', weight: 0, energy: 0 },
         }))
       }
 
@@ -84,6 +95,7 @@ export function useRecording() {
     }
     streamRef.current?.getTracks().forEach(t => t.stop())
     cancelAnimationFrame(rafRef.current)
+    lipSyncEngineRef.current.disconnect()
   }, [])
 
   const keepTake = useCallback(() => {
@@ -98,6 +110,7 @@ export function useRecording() {
       audioUrl: null,
       audioLevels: new Array(32).fill(0),
       duration: 0,
+      lipSync: { viseme: 'rest', weight: 0, energy: 0 },
     })
   }, [state.audioUrl])
 
@@ -109,6 +122,7 @@ export function useRecording() {
       audioUrl: null,
       audioLevels: new Array(32).fill(0),
       duration: 0,
+      lipSync: { viseme: 'rest', weight: 0, energy: 0 },
     })
   }, [state.audioUrl])
 
@@ -116,6 +130,7 @@ export function useRecording() {
     return () => {
       cancelAnimationFrame(rafRef.current)
       streamRef.current?.getTracks().forEach(t => t.stop())
+      lipSyncEngineRef.current.disconnect()
     }
   }, [])
 
