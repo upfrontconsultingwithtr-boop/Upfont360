@@ -15,6 +15,8 @@ interface ControlsProps {
   onRetake: () => void
   onDelete: () => void
   audioLevels: number[]
+  recordingError?: string | null
+  isStarting?: boolean
   compact?: boolean
 }
 
@@ -42,6 +44,8 @@ export default function Controls({
   onRetake,
   onDelete,
   audioLevels,
+  recordingError,
+  isStarting = false,
   compact = false,
 }: ControlsProps) {
   const [takeCount, setTakeCount] = useState(1)
@@ -57,6 +61,12 @@ export default function Controls({
 
   return (
     <div className="panel-glass rounded-lg border border-studio-border">
+      {recordingError && (
+        <p id="studio-recording-error" role="alert" className="mx-2 mt-2 rounded border border-red-400/30 bg-red-500/10 px-2 py-1.5 text-xs text-red-200">
+          {recordingError}
+        </p>
+      )}
+      {isStarting && <p role="status" className="px-2 pt-2 text-xs text-studio-text">Opening microphone…</p>}
       <div className={`flex items-center gap-1 px-2 sm:px-3 py-2 ${compact ? 'flex-wrap justify-center' : ''}`}>
         {/* Recording Status */}
         <div className="flex items-center gap-1.5 sm:gap-2 mr-2 sm:mr-3">
@@ -118,6 +128,8 @@ export default function Controls({
           ) : takeState === 'empty' ? (
             <button
               onClick={onRecord}
+              disabled={isStarting}
+              aria-describedby={recordingError ? 'studio-recording-error' : undefined}
               className={`transport-btn ${bigBtnSize} bg-red-500/15 hover:bg-red-500/25 text-red-400 border-red-500/20`}
               title="Record"
             >

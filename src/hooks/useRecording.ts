@@ -21,6 +21,9 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
     duration: 0,
     lipSync: { viseme: 'rest', weight: 0, energy: 0 },
   })
+  const [recordingError, setRecordingError] = useState<string | null>(null)
+  const [isStarting, setIsStarting] = useState(false)
+  const startingRef = useRef(false)
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const analyserRef = useRef<AnalyserNode | null>(null)
@@ -48,11 +51,21 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   }, [])
 
   const startRecording = useCallback(async () => {
+    if (startingRef.current || mediaRecorderRef.current?.state === 'recording') return
+    startingRef.current = true
+    setIsStarting(true)
+    setRecordingError(null)
+    let canvasStream: MediaStream | undefined
+    let audioCtx: AudioContext | undefined
     try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        setRecordingError('This browser cannot record a take here. Open the studio over HTTPS in a browser with microphone and recording support.')
+        return
+      }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       streamRef.current = stream
 
-      const audioCtx = new AudioContext()
+      audioCtx = new AudioContext()
       const source = audioCtx.createMediaStreamSource(stream)
       const analyser = audioCtx.createAnalyser()
       analyser.fftSize = 64
@@ -63,7 +76,10 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
       // recording happens directly inside the production hub.
       const mixedAudio = audioCtx.createMediaStreamDestination()
       source.connect(mixedAudio)
-      const canvasStream = canvasRef?.current?.captureStream(30)
+      canvasStream = canvasRef?.current?.captureStream?.(30)
+      if (canvasRef && !canvasStream?.getVideoTracks().length) {
+        throw new DOMException('Studio video is unavailable', 'NotSupportedError')
+      }
       const recordStream = new MediaStream([
         ...(canvasStream?.getVideoTracks() ?? []),
         ...mixedAudio.stream.getAudioTracks(),
@@ -79,6 +95,8 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
         if (e.data.size > 0) chunksRef.current.push(e.data)
       }
       recorder.onstop = () => {
+        canvasStream?.getTracks().forEach(track => track.stop())
+        void audioCtx?.close().catch(() => {})
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'video/webm' })
         const url = URL.createObjectURL(blob)
         setState(s => ({
@@ -96,10 +114,27 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
       recorder.start(100)
       setState(s => ({ ...s, takeState: 'recording', duration: 0 }))
       rafRef.current = requestAnimationFrame(updateLevels)
-    } catch {
-      console.error('Microphone access denied')
+    } catch (error) {
+      const name = error instanceof DOMException ? error.name : ''
+      const message = name === 'NotAllowedError' || name === 'SecurityError'
+        ? 'Microphone access is blocked. Allow the microphone in your browser’s site settings, then press Record again.'
+        : name === 'NotFoundError'
+          ? 'No microphone was found. Connect one or select a different input, then try again.'
+          : name === 'NotReadableError'
+            ? 'The microphone could not be opened. Close other apps using it and retry.'
+            : name === 'NotSupportedError'
+              ? 'Video recording is not available in this browser. Try an up-to-date browser that supports studio capture.'
+              : 'Recording could not start. Reload the studio and try again.'
+      streamRef.current?.getTracks().forEach(track => track.stop())
+      canvasStream?.getTracks().forEach(track => track.stop())
+      lipSyncEngineRef.current.disconnect()
+      if (audioCtx?.state !== 'closed') void audioCtx?.close().catch(() => {})
+      setRecordingError(message)
+    } finally {
+      startingRef.current = false
+      setIsStarting(false)
     }
-  }, [updateLevels])
+  }, [canvasRef, updateLevels])
 
   const stopRecording = useCallback(() => {
     if (mediaRecorderRef.current?.state === 'recording') {
@@ -148,6 +183,8 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
 
   return {
     ...state,
+    recordingError,
+    isStarting,
     startRecording,
     stopRecording,
     keepTake,

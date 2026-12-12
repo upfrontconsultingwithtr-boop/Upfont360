@@ -308,6 +308,8 @@ export default function Studio() {
               onRetake={recording.retake}
               onDelete={recording.deleteTake}
               audioLevels={recording.audioLevels}
+              recordingError={recording.recordingError}
+              isStarting={recording.isStarting}
               compact={isMobile}
             />
 
