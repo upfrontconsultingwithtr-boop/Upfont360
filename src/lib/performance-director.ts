@@ -4,6 +4,7 @@ import {
 } from './types'
 import { getVisemeAtTime } from './lip-sync'
 import { createDefaultCharacterState } from './character-rig'
+import { PERFORMER_PROFILES } from './performer-profiles'
 
 export interface DirectorFrame {
   tiff: CharacterState
@@ -28,10 +29,10 @@ export function getDirectorFrame(
   let captionText = ''
   let captionSpeaker: Speaker | null = null
 
-  const globalBreathPhase = (frameCount * 0.02)
+  const globalBreathPhase = frameCount * 0.02
 
-  tiff.breathPhase = globalBreathPhase
-  reco.breathPhase = globalBreathPhase + 1.5
+  tiff.breathPhase = globalBreathPhase * PERFORMER_PROFILES.tiff.motion.breathRate
+  reco.breathPhase = globalBreathPhase * PERFORMER_PROFILES.reco.motion.breathRate + 1.5
 
   if (!activeTurn) {
     updateIdleState(tiff, frameCount)
@@ -154,7 +155,9 @@ function getSpeakerGaze(intent: string, progress: number): GazeTarget {
   if (intent === 'question') {
     return 'cohost'
   }
-  if (Math.random() < 0.02) return 'camera'
+  // Keep the scene deterministic so visual comparisons and exported takes are
+  // repeatable. Reflective turns briefly return to camera on a fixed beat.
+  if (intent === 'reflect' && progress > 0.55 && progress < 0.68) return 'camera'
   return 'cohost'
 }
 
