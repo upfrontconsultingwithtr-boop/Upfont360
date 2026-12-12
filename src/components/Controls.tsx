@@ -15,6 +15,7 @@ interface ControlsProps {
   onRetake: () => void
   onDelete: () => void
   audioLevels: number[]
+  compact?: boolean
 }
 
 const DB_MARKS = ['-40', '-20', '-12', '-6', '-3', '0']
@@ -41,6 +42,7 @@ export default function Controls({
   onRetake,
   onDelete,
   audioLevels,
+  compact = false,
 }: ControlsProps) {
   const [takeCount, setTakeCount] = useState(1)
   const status = getRecordingStatus(takeState)
@@ -50,26 +52,28 @@ export default function Controls({
     onRetake()
   }
 
+  const btnSize = compact ? 'w-9 h-9' : 'w-9 h-9'
+  const bigBtnSize = compact ? 'w-10 h-10' : 'w-11 h-11'
+
   return (
     <div className="panel-glass rounded-lg border border-studio-border">
-      <div className="flex items-center gap-1 px-3 py-2">
+      <div className={`flex items-center gap-1 px-2 sm:px-3 py-2 ${compact ? 'flex-wrap justify-center' : ''}`}>
         {/* Recording Status */}
-        <div className="flex items-center gap-2 mr-3">
+        <div className="flex items-center gap-1.5 sm:gap-2 mr-2 sm:mr-3">
           <div
             className={`w-2 h-2 rounded-full ${takeState === 'recording' ? 'tally-recording' : ''}`}
             style={{ backgroundColor: status.color }}
           />
-          <span className="text-[10px] font-bold tracking-widest" style={{ color: status.color }}>
+          <span className="text-[9px] sm:text-[10px] font-bold tracking-widest" style={{ color: status.color }}>
             {status.text}
           </span>
         </div>
 
         {/* Transport Controls */}
         <div className="flex items-center gap-1">
-          {/* Restart */}
           <button
             onClick={onRestart}
-            className="transport-btn w-9 h-9 bg-white/5 hover:bg-white/10 text-studio-muted hover:text-studio-text"
+            className={`transport-btn ${btnSize} bg-white/5 hover:bg-white/10 text-studio-muted hover:text-studio-text`}
             title="Restart"
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
@@ -78,11 +82,10 @@ export default function Controls({
             </svg>
           </button>
 
-          {/* Play/Pause — large prominent button */}
           {isPlaying ? (
             <button
               onClick={onPause}
-              className="transport-btn w-11 h-11 bg-studio-accent/20 hover:bg-studio-accent/30 text-studio-accent border-studio-accent/30"
+              className={`transport-btn ${bigBtnSize} bg-studio-accent/20 hover:bg-studio-accent/30 text-studio-accent border-studio-accent/30`}
               title="Pause"
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
@@ -93,7 +96,7 @@ export default function Controls({
           ) : (
             <button
               onClick={onPlay}
-              className="transport-btn w-11 h-11 bg-studio-accent/20 hover:bg-studio-accent/30 text-studio-accent border-studio-accent/30"
+              className={`transport-btn ${bigBtnSize} bg-studio-accent/20 hover:bg-studio-accent/30 text-studio-accent border-studio-accent/30`}
               title="Play"
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
@@ -102,11 +105,10 @@ export default function Controls({
             </button>
           )}
 
-          {/* Record / Stop */}
           {takeState === 'recording' ? (
             <button
               onClick={onStopRecording}
-              className="transport-btn w-11 h-11 bg-red-500/30 hover:bg-red-500/40 text-red-400 border-red-500/30 tally-recording"
+              className={`transport-btn ${bigBtnSize} bg-red-500/30 hover:bg-red-500/40 text-red-400 border-red-500/30 tally-recording`}
               title="Stop Recording"
             >
               <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
@@ -116,7 +118,7 @@ export default function Controls({
           ) : takeState === 'empty' ? (
             <button
               onClick={onRecord}
-              className="transport-btn w-11 h-11 bg-red-500/15 hover:bg-red-500/25 text-red-400 border-red-500/20"
+              className={`transport-btn ${bigBtnSize} bg-red-500/15 hover:bg-red-500/25 text-red-400 border-red-500/20`}
               title="Record"
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
@@ -126,12 +128,12 @@ export default function Controls({
           ) : null}
         </div>
 
-        <div className="w-px h-9 bg-studio-border mx-2" />
+        <div className="w-px h-9 bg-studio-border mx-1 sm:mx-2" />
 
         {/* Take Counter */}
-        <div className="flex items-center gap-2 mr-3">
-          <div className="bg-black/40 border border-studio-border rounded px-3 py-1.5">
-            <span className="timecode text-[11px] text-studio-accent font-bold">
+        <div className="flex items-center gap-2 mr-2 sm:mr-3">
+          <div className="bg-black/40 border border-studio-border rounded px-2 sm:px-3 py-1.5">
+            <span className="timecode text-[10px] sm:text-[11px] text-studio-accent font-bold">
               TAKE {String(takeCount).padStart(2, '0')}
             </span>
           </div>
@@ -142,19 +144,19 @@ export default function Controls({
           <div className="flex items-center gap-1">
             <button
               onClick={onListen}
-              className="transport-btn h-8 px-3 bg-white/5 hover:bg-white/10 text-studio-text text-xs"
+              className="transport-btn h-7 sm:h-8 px-2 sm:px-3 bg-white/5 hover:bg-white/10 text-studio-text text-[10px] sm:text-xs"
             >
               LISTEN
             </button>
             <button
               onClick={onKeep}
-              className="transport-btn h-8 px-3 bg-green-500/15 hover:bg-green-500/25 text-green-400 border-green-500/20 text-xs font-semibold"
+              className="transport-btn h-7 sm:h-8 px-2 sm:px-3 bg-green-500/15 hover:bg-green-500/25 text-green-400 border-green-500/20 text-[10px] sm:text-xs font-semibold"
             >
               KEEP
             </button>
             <button
               onClick={handleRetake}
-              className="transport-btn h-8 px-3 bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 border-yellow-500/15 text-xs"
+              className="transport-btn h-7 sm:h-8 px-2 sm:px-3 bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 border-yellow-500/15 text-[10px] sm:text-xs"
             >
               RETAKE
             </button>
@@ -162,7 +164,7 @@ export default function Controls({
         )}
         {takeState === 'kept' && (
           <div className="flex items-center gap-2">
-            <span className="text-[10px] text-green-400 font-semibold flex items-center gap-1">
+            <span className="text-[9px] sm:text-[10px] text-green-400 font-semibold flex items-center gap-1">
               <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="2,5 4,7 8,3" />
               </svg>
@@ -170,7 +172,7 @@ export default function Controls({
             </span>
             <button
               onClick={handleRetake}
-              className="transport-btn h-8 px-3 bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 border-yellow-500/15 text-xs"
+              className="transport-btn h-7 sm:h-8 px-2 sm:px-3 bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 border-yellow-500/15 text-[10px] sm:text-xs"
             >
               RETAKE
             </button>
@@ -179,7 +181,7 @@ export default function Controls({
         {(takeState === 'recorded' || takeState === 'kept') && (
           <button
             onClick={onDelete}
-            className="transport-btn h-8 px-2 bg-white/3 hover:bg-red-500/10 text-studio-muted hover:text-red-400 text-xs ml-1"
+            className="transport-btn h-7 sm:h-8 px-2 bg-white/3 hover:bg-red-500/10 text-studio-muted hover:text-red-400 text-xs ml-1"
           >
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
               <line x1="2" y1="2" x2="10" y2="10" />
@@ -189,33 +191,55 @@ export default function Controls({
         )}
 
         {/* VU Meter */}
-        <div className="ml-auto flex items-end gap-0.5 h-8 mr-1">
-          {/* dB scale labels */}
-          <div className="flex flex-col justify-between h-full mr-1">
-            {DB_MARKS.filter((_, i) => i % 2 === 0).reverse().map(db => (
-              <span key={db} className="text-[7px] text-studio-muted leading-none">{db}</span>
-            ))}
+        {!compact && (
+          <div className="ml-auto flex items-end gap-0.5 h-8 mr-1">
+            <div className="flex flex-col justify-between h-full mr-1">
+              {DB_MARKS.filter((_, i) => i % 2 === 0).reverse().map(db => (
+                <span key={db} className="text-[7px] text-studio-muted leading-none">{db}</span>
+              ))}
+            </div>
+            {audioLevels.slice(0, 24).map((level, i) => {
+              const barH = Math.max(1, level * 32)
+              const color = level > 0.85 ? '#ef4444'
+                : level > 0.65 ? '#eab308'
+                : level > 0.4 ? '#d4a853'
+                : '#4a9ea8'
+              return (
+                <div
+                  key={i}
+                  className="w-[3px] rounded-t transition-all duration-75"
+                  style={{
+                    height: `${barH}px`,
+                    backgroundColor: color,
+                    opacity: 0.6 + level * 0.4,
+                  }}
+                />
+              )
+            })}
           </div>
-          {/* Bars */}
-          {audioLevels.slice(0, 24).map((level, i) => {
-            const barH = Math.max(1, level * 32)
-            const color = level > 0.85 ? '#ef4444'
-              : level > 0.65 ? '#eab308'
-              : level > 0.4 ? '#d4a853'
-              : '#4a9ea8'
-            return (
-              <div
-                key={i}
-                className="w-[3px] rounded-t transition-all duration-75"
-                style={{
-                  height: `${barH}px`,
-                  backgroundColor: color,
-                  opacity: 0.6 + level * 0.4,
-                }}
-              />
-            )
-          })}
-        </div>
+        )}
+        {compact && (
+          <div className="ml-auto flex items-end gap-0.5 h-6">
+            {audioLevels.slice(0, 12).map((level, i) => {
+              const barH = Math.max(1, level * 24)
+              const color = level > 0.85 ? '#ef4444'
+                : level > 0.65 ? '#eab308'
+                : level > 0.4 ? '#d4a853'
+                : '#4a9ea8'
+              return (
+                <div
+                  key={i}
+                  className="w-[2px] rounded-t transition-all duration-75"
+                  style={{
+                    height: `${barH}px`,
+                    backgroundColor: color,
+                    opacity: 0.6 + level * 0.4,
+                  }}
+                />
+              )
+            })}
+          </div>
+        )}
       </div>
     </div>
   )
