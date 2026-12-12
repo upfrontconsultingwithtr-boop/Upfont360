@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { createDemoScene } from '@/lib/demo-scene'
+import { createLikenessTestScene } from '@/lib/likeness-test-scene'
 import { usePlayback } from '@/hooks/usePlayback'
 import { useRecording } from '@/hooks/useRecording'
 import { DirectorFrame } from '@/lib/performance-director'
@@ -36,7 +37,12 @@ function useBreakpoint() {
 }
 
 export default function Studio() {
-  const manifest = useMemo(() => createDemoScene(), [])
+  const manifest = useMemo(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('scene') === 'likeness-test') {
+      return createLikenessTestScene()
+    }
+    return createDemoScene()
+  }, [])
   const playback = usePlayback(manifest)
   const stageCanvasRef = useRef<HTMLCanvasElement>(null)
   const recording = useRecording(stageCanvasRef)
