@@ -37,7 +37,7 @@ export function drawCinematicPackage(ctx:CanvasRenderingContext2D,frame:Cinemati
   const opening=frame.phase==='opening'
   const end=opening?OPEN_MS:CLOSE_MS
   const visible=opening
-   ?Math.min(ease(frame.elapsed/200),ease((end-frame.elapsed)/380))
+   ?(.88+.12*ease(frame.elapsed/260))*ease((end-frame.elapsed)/380)
    :ease(frame.elapsed/350)
   ctx.globalAlpha=.94*visible
   const tone=ctx.createLinearGradient(0,0,w,h)
