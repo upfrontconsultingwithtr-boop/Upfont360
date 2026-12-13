@@ -41,16 +41,23 @@ export function textToVisemes(word: string): Viseme[] {
   return result
 }
 
+// Keep natural timing variation stable across server render, reload, and export.
+function stableUnit(value: string): number {
+  let hash = 2166136261
+  for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619)
+  hash = Math.imul(hash ^ (hash >>> 13), 0x85ebca6b)
+  return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296
+}
+
 export function generateVisemeTimings(words: WordTiming[]): VisemeTiming[] {
   const timings: VisemeTiming[] = []
 
-  for (const word of words) {
+  for (const [wordIndex, word] of words.entries()) {
     const visemes = textToVisemes(word.word)
     if (visemes.length === 0) continue
 
     const wordDur = word.end - word.start
     const visemeDur = wordDur / visemes.length
-    const blendMs = Math.min(30, visemeDur * 0.3)
 
     for (let i = 0; i < visemes.length; i++) {
       const start = word.start + i * visemeDur
@@ -58,13 +65,13 @@ export function generateVisemeTimings(words: WordTiming[]): VisemeTiming[] {
         viseme: visemes[i],
         start,
         end: start + visemeDur,
-        weight: 0.8 + Math.random() * 0.2,
+        weight: 0.8 + stableUnit(`viseme:${word.word}:${wordIndex}:${i}`) * 0.2,
       })
     }
 
     // rest between words
-    if (word.end < (words[words.indexOf(word) + 1]?.start ?? Infinity)) {
-      const gap = (words[words.indexOf(word) + 1]?.start ?? word.end + 100) - word.end
+    if (word.end < (words[wordIndex + 1]?.start ?? Infinity)) {
+      const gap = (words[wordIndex + 1]?.start ?? word.end + 100) - word.end
       if (gap > 50) {
         timings.push({
           viseme: 'rest',
@@ -85,10 +92,10 @@ export function generateWordTimings(text: string, startTime: number, wordsPerMin
   const timings: WordTiming[] = []
   let currentTime = startTime
 
-  for (const word of words) {
+  for (const [wordIndex, word] of words.entries()) {
     const syllables = estimateSyllables(word)
     const duration = msPerWord * (0.5 + syllables * 0.3)
-    const gap = 40 + Math.random() * 60
+    const gap = 40 + stableUnit(`pause:${text}:${wordIndex}`) * 60
 
     // Pauses after punctuation
     let extraPause = 0

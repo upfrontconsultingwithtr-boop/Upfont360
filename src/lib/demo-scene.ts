@@ -133,7 +133,7 @@ export function createDemoScene(): EpisodeManifest {
     subtitle: 'Two Perspectives. One Conversation.',
     turns,
     totalDuration: currentTime,
-    createdAt: new Date().toISOString(),
+    createdAt: '2026-12-12T00:00:00.000Z',
   }
 }
 
