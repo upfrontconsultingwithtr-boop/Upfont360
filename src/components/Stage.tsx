@@ -658,7 +658,7 @@ export default function Stage({ frame, camera, width, height, isRecording = fals
   })
 
   return (
-    <div className="relative w-full h-full overflow-hidden">
+    <div className="relative overflow-hidden" style={{ width, height }}>
       <canvas
         ref={canvasRef}
         width={width}
@@ -666,7 +666,7 @@ export default function Stage({ frame, camera, width, height, isRecording = fals
         className="absolute inset-0 w-full h-full"
         style={{ imageRendering: 'auto' }}
       />
-      <div className="absolute inset-0 overflow-hidden pointer-events-none" style={{ zIndex: 20 }}>
+      <div className="absolute overflow-hidden pointer-events-none" style={{ left: 0, top: 0, width, height, zIndex: 20 }}>
         <img
           src="/tiff-reco-v5.png"
           alt="Tiff and Reco likeness hosts"
