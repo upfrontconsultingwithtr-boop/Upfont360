@@ -8,7 +8,7 @@ import { useRecording } from '@/hooks/useRecording'
 import { useEpisodeAudioBus } from '@/hooks/useEpisodeAudioBus'
 import { useEpisodeVoice } from '@/hooks/useEpisodeVoice'
 import { fitEpisodeToAudio } from '@/lib/episode-audio-timing'
-import { mapPrivateVoiceFiles, measurePrivateVoicePack, revokePrivateVoicePack, PrivateVoicePack } from '@/lib/private-voice-pack'
+import { mapPrivateVoiceFiles, measurePrivateVoicePack, persistPrivateVoicePack, restorePrivateVoicePack, revokePrivateVoicePack, PrivateVoicePack } from '@/lib/private-voice-pack'
 import { DirectorFrame } from '@/lib/performance-director'
 import Stage from './Stage'
 import Timeline from './Timeline'
@@ -51,6 +51,7 @@ export default function Studio() {
   }, [])
   const [privateVoicePack, setPrivateVoicePack] = useState<(PrivateVoicePack & { durations: Record<string, number> }) | null>(null)
   const [importingVoice, setImportingVoice] = useState(false)
+  const [restoringVoice, setRestoringVoice] = useState(false)
   const importingVoiceRef = useRef(false)
   const mounted = useRef(false)
   useEffect(() => {
@@ -89,6 +90,30 @@ export default function Studio() {
 
   useEffect(() => () => revokePrivateVoicePack(privateVoicePack), [privateVoicePack])
 
+  useEffect(() => {
+    if (!sceneReady || scene !== 'episode-pilot') return
+    let cancelled = false
+    setRestoringVoice(true)
+    restorePrivateVoicePack(sourceManifest.turns).then(async restored => {
+      if (cancelled || !restored) return
+      try {
+        const durations = await measurePrivateVoicePack(restored)
+        if (cancelled) {
+          revokePrivateVoicePack(restored)
+          return
+        }
+        setPrivateVoicePack({ ...restored, durations })
+      } catch {
+        revokePrivateVoicePack(restored)
+      }
+    }).catch(() => {
+      // A browser without IndexedDB simply falls back to the import button.
+    }).finally(() => {
+      if (!cancelled) setRestoringVoice(false)
+    })
+    return () => { cancelled = true }
+  }, [scene, sceneReady, sourceManifest])
+
   const importPrivateVoicePack = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? [])
       .filter(file => /\.(wav|mp3|ogg|webm|m4a)$/i.test(file.name))
@@ -108,6 +133,12 @@ export default function Studio() {
       if (!mounted.current) { revokePrivateVoicePack(next); return }
       playback.pause()
       playback.seek(0)
+      try {
+        await persistPrivateVoicePack(next)
+      } catch {
+        // The current session still works when private browser storage is unavailable.
+        setEpisodeError('Audio loaded for this session. Browser storage was unavailable, so re-import it on another visit.')
+      }
       setPrivateVoicePack({ ...next, durations })
     } catch {
       revokePrivateVoicePack(next)
@@ -275,7 +306,7 @@ export default function Studio() {
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                disabled={isRecording || importingVoice}
+                disabled={isRecording || importingVoice || restoringVoice}
                 onClick={() => setVoiceEnabled(value => !value)}
                 className="px-2 py-1 rounded border border-studio-border text-[9px] font-bold tracking-wider text-studio-accent"
                 aria-pressed={voiceEnabled}
@@ -284,12 +315,12 @@ export default function Studio() {
               </button>
               <button
                 type="button"
-                disabled={isRecording || importingVoice}
+                disabled={isRecording || importingVoice || restoringVoice}
                 onClick={() => voiceInputRef.current?.click()}
                 className="px-2 py-1 rounded border border-studio-border text-[9px] font-bold tracking-wider text-studio-muted hover:text-studio-text"
                 title="Import a locally rendered private voice pack. Files stay in this browser."
               >
-                {importingVoice ? 'CHECKING AUDIO…' : privateVoicePack ? `${privateVoicePack.count}/${manifest.turns.length} LOCAL` : 'IMPORT LOCAL'}
+                {restoringVoice ? 'RESTORING…' : importingVoice ? 'CHECKING AUDIO…' : privateVoicePack ? `${privateVoicePack.count}/${manifest.turns.length} LOCAL` : 'IMPORT LOCAL'}
               </button>
               <input
                 ref={voiceInputRef}
