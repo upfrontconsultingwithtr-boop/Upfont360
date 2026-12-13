@@ -562,8 +562,15 @@ function getCameraTransform(shot: CameraShot, w: number, h: number): CameraTrans
 export default function Stage({ frame, camera, width, height, isRecording = false, canvasRef: forwardedCanvasRef }: StageProps) {
   const internalCanvasRef = useRef<HTMLCanvasElement>(null)
   const canvasRef = forwardedCanvasRef ?? internalCanvasRef
+  const portraitImageRef = useRef<HTMLImageElement | null>(null)
   const cameraRef = useRef<CameraTransform>({ x: 0, y: 0, scale: 1 })
   const timeRef = useRef(0)
+
+  useEffect(() => {
+    const image = new Image()
+    image.src = '/tiff-reco-v5.png'
+    image.onload = () => { portraitImageRef.current = image }
+  }, [])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -601,11 +608,28 @@ export default function Stage({ frame, camera, width, height, isRecording = fals
     const tiffState = frame?.tiff ?? createDefaultCharacterState('tiff')
     const recoState = frame?.reco ?? createDefaultCharacterState('reco')
 
-    const charScale = Math.min(width, height) * 0.0025
-    const charY = height * 0.52
-
-    drawCharacter(ctx, tiffState, width * 0.3, charY, charScale, false)
-    drawCharacter(ctx, recoState, width * 0.7, charY, charScale, true)
+    // Use the approved likeness portrait as the visible performer source. The
+    // vector rig remains as a safe fallback while the asset is loading.
+    const portrait = portraitImageRef.current
+    if (portrait) {
+      const portraitH = height * 0.86
+      const portraitW = portraitH * (portrait.width / portrait.height)
+      const portraitX = (width - portraitW) / 2
+      ctx.save()
+      ctx.globalAlpha = 0.98
+      ctx.drawImage(portrait, portraitX, -height * 0.02, portraitW, portraitH)
+      ctx.restore()
+      // Restore the foreground desk and microphones over the portrait source
+      // so the likeness reads as part of the production set.
+      drawNewsDesk(ctx, width, height)
+      drawDeskProps(ctx, width, height)
+      drawDeskMicrophones(ctx, width, height)
+    } else {
+      const charScale = Math.min(width, height) * 0.0025
+      const charY = height * 0.52
+      drawCharacter(ctx, tiffState, width * 0.3, charY, charScale, false)
+      drawCharacter(ctx, recoState, width * 0.7, charY, charScale, true)
+    }
 
     ctx.restore()
   })
