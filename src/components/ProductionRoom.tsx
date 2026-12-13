@@ -89,6 +89,7 @@ function DirectorRoom(){
     <button className={btn} onClick={()=>setPending(EDITORIAL_PILOTS.fairness)}>Read Money pilot</button>
     <button className={btn} onClick={()=>setPending(EDITORIAL_PILOTS.hush)}>Read Hush Hush pilot</button>
     <button className={btn} onClick={()=>setPending(EDITORIAL_PILOTS.strings)}>Read Keeping It Real pilot</button>
+    <button className={btn} onClick={()=>setPending(EDITORIAL_PILOTS.handoff)}>Read the customer handoff pilot</button>
    </div>
    {pending&&<div className="mt-3 space-y-2 rounded-xl border border-studio-accent/40 p-3">
     <h3 className="font-semibold">{pending.title}</h3>
