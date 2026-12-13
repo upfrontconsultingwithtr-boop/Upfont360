@@ -666,11 +666,12 @@ export default function Stage({ frame, camera, width, height, isRecording = fals
         className="absolute inset-0 w-full h-full"
         style={{ imageRendering: 'auto' }}
       />
-      <div className="absolute inset-x-0 top-0 h-[62%] overflow-hidden pointer-events-none" style={{ zIndex: 2 }}>
+      <div className="absolute inset-0 overflow-hidden pointer-events-none" style={{ zIndex: 20 }}>
         <img
           src="/tiff-reco-v5.png"
           alt="Tiff and Reco likeness hosts"
-          className="block w-full h-auto"
+          className="block"
+          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center' }}
           draggable={false}
         />
       </div>
