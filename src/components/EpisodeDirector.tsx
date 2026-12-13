@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import {
   DIRECTOR_MOODS, DIRECTOR_SHOTS, MAX_DIRECTOR_LINES, directorDialogue,
   makePilotDraft, readDirectorDraft, type DirectorDraft, type DirectorLine,
@@ -27,7 +27,15 @@ export default function EpisodeDirector({ initial, onApply, onClose }: {
 }) {
   const [draft, setDraft] = useState(initial)
   const [error, setError] = useState('')
+  const [savedAt, setSavedAt] = useState<number | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      localStorage.setItem('upfront360.director.autosave', JSON.stringify(draft))
+      setSavedAt(Date.now())
+    }, 220)
+    return () => window.clearTimeout(timer)
+  }, [draft])
   const edit = (i: number, patch: Partial<DirectorLine>) =>
     setDraft(d => ({ ...d, lines: d.lines.map((line, n) => n === i ? { ...line, ...patch } : line) }))
   const move = (i: number, offset: number) => {
@@ -100,7 +108,7 @@ export default function EpisodeDirector({ initial, onApply, onClose }: {
           <button type="button" className={btn} onClick={() => { setDraft(makePilotDraft()); setError('') }}>Load sample</button>
           <input ref={fileRef} aria-label="Open episode draft JSON" type="file" accept=".json,application/json" onChange={importDraft} className="hidden" />
         </div>
-        <p className="text-xs text-studio-muted">Drafts stay in this browser. New dialogue needs matching local voice files to record.</p>
+        <p className="text-xs text-studio-muted">Drafts stay in this browser. New dialogue needs matching local voice files to record. {savedAt ? <span className="text-studio-accent" aria-live="polite">Autosaved locally · {new Date(savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span> : 'Autosaving…'}</p>
       </footer>
     </section>
   )
