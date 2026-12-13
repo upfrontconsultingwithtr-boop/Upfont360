@@ -85,8 +85,24 @@ try {
  await p.getByRole('button',{name:'Back to studio',exact:true}).click();
  await p.getByRole('button',{name:'Record',exact:true}).click();
  const stop=p.getByRole('button',{name:'Stop Recording',exact:true});
- await stop.waitFor();await p.waitForTimeout(2800);await stop.click();
- await p.getByLabel('Recorded take preview',{exact:true}).waitFor({timeout:12000});
+ await stop.waitFor();
+ await p.waitForTimeout(2800);
+ await stop.click();
+ // Stopping a take moves Controls to REVIEW; the preview surface is
+ // intentionally opened by the user's PREVIEW action, not automatically.
+ // Wait for the finalized MediaRecorder state before opening that surface.
+ const previewButton=p.getByRole('button',{name:'PREVIEW',exact:true});
+ await previewButton.waitFor({state:'visible',timeout:12000}).catch(async error=>{
+  console.log('recording did not finalize',await p.locator('body').innerText());
+  throw error;
+ });
+ await previewButton.click();
+ const recordedPreview=p.getByLabel('Recorded take preview',{exact:true});
+ await recordedPreview.waitFor({state:'visible',timeout:12000});
+ await p.waitForFunction(()=>{
+  const video=document.querySelector('video[aria-label="Recorded take preview"]');
+  return !!video && video.src.startsWith('blob:') && video.readyState>=1;
+ },{timeout:12000});
  await p.getByRole('button',{name:'KEEP',exact:true}).click();
  await p.getByRole('status').filter({hasText:'Take saved'}).waitFor();
  await p.reload();await library.click();
