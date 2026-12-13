@@ -19,7 +19,7 @@ const server=createServer(async(req,res)=>{
     createReadStream(file).pipe(res)
   } catch {res.writeHead(404).end()}
 })
-const suites=['edit-bay','episode-hybrid','production-stage','voice-storage','production-rooms']
+const suites=['edit-bay','episode-hybrid','production-stage','voice-storage','production-rooms','guest-booth','cinematic-pipeline']
 const inputs=process.argv.slice(2)
 for(const name of inputs)if(!suites.includes(name))throw new Error('Unknown test: '+name)
 const selected=inputs.length?inputs:suites
