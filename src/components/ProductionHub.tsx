@@ -4,17 +4,11 @@ import dynamic from 'next/dynamic'
 import GuestRoster from './GuestRoster'
 const Studio=dynamic(()=>import('./Studio'))
 const ProductionRoom=dynamic(()=>import('./ProductionRoom'))
-import { HUB_PAGES, TOPIC_LANES, type HubPageId } from '@/lib/production-hub'
+import { HUB_PAGES, productionHref, TOPIC_LANES, type HubPageId } from '@/lib/production-hub'
 import { EDITORIAL_PRINCIPLES, SCENE_BEATS, getSegmentBlueprint } from '@/lib/editorial-show-bible'
 import DigitalTwinLab from './DigitalTwinLab'
 
-const pageHref = (id: HubPageId) => {
- if (id==='home') return '/'
- if (id==='episodes'||id==='live-avatar'||id==='director') return '/production/'+id
- if (id==='digital-twin') return '/?page=digital-twin'
- if (id==='host-record') return '/production/cohost'
- return '/?page='+id
-}
+const pageHref = productionHref
 
 function HubNav({ active }: { active: HubPageId }) {
   return (
@@ -53,7 +47,7 @@ function HomePage() {
           <h1 id="home-hero-title">Tiff &amp; Reco.<br /><em>Real life. Real talk.</em></h1>
           <p className="hub-hero-copy">We bring a little boldness, a lot of heart, and two honest perspectives to the table. This is our creative control room for shaping scripts, recording, planning guest appearances, and directing every beat of a show.</p>
           <div className="hub-actions">
-            <a className="hub-primary" href="/?page=dual-ai">Step into the studio <span>→</span></a>
+            <a className="hub-primary" href={pageHref('dual-ai')}>Step into the studio <span>→</span></a>
             <a className="hub-secondary" href="#production-rooms">Explore the rooms</a>
           </div>
           <p className="hub-host-note">STEADY COURSE. STRONG SYSTEMS. <span>Always Tiff &amp; Reco.</span></p>
@@ -62,7 +56,6 @@ function HomePage() {
           <div className="hub-host-image-wrap" role="img" aria-label="Tiff and Reco together in their signature dark jackets and teal studio look">
             <span className="hub-host-tile hub-host-reco" aria-hidden="true"><span className="hub-host-name">RECO</span></span>
             <span className="hub-host-tile hub-host-tiff" aria-hidden="true"><span className="hub-host-name">TIFF</span></span>
-            <span className="hub-host-image-label">THE PEOPLE BEHIND THE PERSPECTIVES</span>
           </div>
           <figcaption>
             <span className="hub-host-tagline">REAL NEWS. REAL PERSPECTIVES. REAL PEOPLE.</span>
@@ -82,7 +75,7 @@ function HomePage() {
 }
 
 function EpisodesPage() {
-  return <PageFrame active="episodes" title="AI Episodes" intro="Private episode renders and review takes, including scripted Tiff & Reco pilot performances."><section className="episode-library"><article className="episode-feature"><div className="episode-art"><span>AI</span><strong>01</strong></div><div className="episode-meta"><p className="hub-kicker">READY TO WATCH · PILOT</p><h2>Upfront 360° AI Episode Pilot</h2><p>A complete two-host rehearsal with authored dialogue, camera direction, emotions, captions, and private local audio.</p><div className="episode-tags"><span>TIFF</span><span>RECO</span><span>30 MIN MAX</span></div><a className="hub-primary" href="/?page=dual-ai">Open episode studio →</a></div></article><div className="empty-episode"><span>+</span><h3>Your next AI show lands here.</h3><p>Use Director Editor to write a topic-specific episode, then render voices privately and bring it into the studio.</p><a href="/?page=director">Create an episode →</a></div></section></PageFrame>
+  return <PageFrame active="episodes" title="AI Episodes" intro="Private episode renders and review takes, including scripted Tiff & Reco pilot performances."><section className="episode-library"><article className="episode-feature"><div className="episode-art"><span>AI</span><strong>01</strong></div><div className="episode-meta"><p className="hub-kicker">READY TO WATCH · PILOT</p><h2>Upfront 360° AI Episode Pilot</h2><p>A complete two-host rehearsal with authored dialogue, camera direction, emotions, captions, and private local audio.</p><div className="episode-tags"><span>TIFF</span><span>RECO</span><span>30 MIN MAX</span></div><a className="hub-primary" href={pageHref('dual-ai')}>Open episode studio →</a></div></article><div className="empty-episode"><span>+</span><h3>Your next AI show lands here.</h3><p>Use Director Editor to write a topic-specific episode, then render voices privately and bring it into the studio.</p><a href={pageHref('director')}>Create an episode →</a></div></section></PageFrame>
 }
 
 function GuestPage() {

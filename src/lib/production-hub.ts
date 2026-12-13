@@ -10,6 +10,16 @@ export const HUB_PAGES = [
   { id: 'topics', label: 'Topic Desk', eyebrow: 'PROGRAM' },
 ] as const
 
+export const EXTRA_PRODUCTION_ROOMS = ['dual-ai', 'guests', 'digital-twin', 'topics'] as const
+export type ExtraProductionRoom = typeof EXTRA_PRODUCTION_ROOMS[number]
+export function isExtraProductionRoom(id: string): id is ExtraProductionRoom {
+  return EXTRA_PRODUCTION_ROOMS.some(room => room === id)
+}
+export function productionHref(id: HubPageId): string {
+  if (id === 'home') return '/'
+  return '/production/' + (id === 'host-record' ? 'cohost' : id)
+}
+
 export const TOPIC_LANES = [
   { id: 'sports', label: 'Sports', tone: 'teal', description: 'Games, culture, rivalries, and the stories behind the score.' },
   { id: 'sports-betting', label: 'Sports Betting', tone: 'gold', description: 'Odds, picks, responsible context, and the line behind the line.' },
