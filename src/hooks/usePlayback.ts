@@ -1,6 +1,6 @@
 'use client'
 import { useState, useRef, useCallback, useEffect } from 'react'
-import { EpisodeManifest, CameraShot } from '@/lib/types'
+import { EpisodeManifest } from '@/lib/types'
 import { getDirectorFrame, DirectorFrame } from '@/lib/performance-director'
 
 interface PlaybackState {
@@ -10,7 +10,7 @@ interface PlaybackState {
   frame: DirectorFrame | null
 }
 
-export function usePlayback(manifest: EpisodeManifest) {
+export function usePlayback(manifest: EpisodeManifest, onComplete?: () => void) {
   const [state, setState] = useState<PlaybackState>({
     isPlaying: false,
     currentTime: 0,
@@ -29,7 +29,8 @@ export function usePlayback(manifest: EpisodeManifest) {
     frameCountRef.current++
 
     if (currentTime > manifest.totalDuration) {
-      setState(s => ({ ...s, isPlaying: false, currentTime: 0 }))
+      setState(s => ({ ...s, isPlaying: false, currentTime: 0, currentTurnIndex: -1 }))
+      onComplete?.()
       return
     }
 
@@ -47,7 +48,7 @@ export function usePlayback(manifest: EpisodeManifest) {
     })
 
     rafRef.current = requestAnimationFrame(tick)
-  }, [manifest])
+  }, [manifest, onComplete])
 
   const play = useCallback(() => {
     startWallRef.current = Date.now()
