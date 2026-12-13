@@ -7,7 +7,8 @@ import { usePlayback } from '@/hooks/usePlayback'
 import { useRecording } from '@/hooks/useRecording'
 import { useEpisodeAudioBus } from '@/hooks/useEpisodeAudioBus'
 import { useEpisodeVoice } from '@/hooks/useEpisodeVoice'
-import { mapPrivateVoiceFiles, revokePrivateVoicePack, PrivateVoicePack } from '@/lib/private-voice-pack'
+import { fitEpisodeToAudio } from '@/lib/episode-audio-timing'
+import { mapPrivateVoiceFiles, measurePrivateVoicePack, revokePrivateVoicePack, PrivateVoicePack } from '@/lib/private-voice-pack'
 import { DirectorFrame } from '@/lib/performance-director'
 import Stage from './Stage'
 import Timeline from './Timeline'
@@ -48,7 +49,18 @@ export default function Studio() {
     setScene(requested === 'likeness-test' || requested === 'episode-pilot' ? requested : 'demo')
     setSceneReady(true)
   }, [])
-  const manifest = useMemo(() => scene === 'likeness-test' ? createLikenessTestScene() : scene === 'episode-pilot' ? createEpisodePilotScene() : createDemoScene(), [scene])
+  const [privateVoicePack, setPrivateVoicePack] = useState<(PrivateVoicePack & { durations: Record<string, number> }) | null>(null)
+  const [importingVoice, setImportingVoice] = useState(false)
+  const importingVoiceRef = useRef(false)
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+  const sourceManifest = useMemo(() => scene === 'likeness-test' ? createLikenessTestScene() : scene === 'episode-pilot' ? createEpisodePilotScene() : createDemoScene(), [scene])
+  const manifest = useMemo(() => scene === 'episode-pilot' && privateVoicePack
+    ? fitEpisodeToAudio(sourceManifest, privateVoicePack.durations) : sourceManifest,
+  [scene, sourceManifest, privateVoicePack])
   const playback = usePlayback(manifest)
   const stageCanvasRef = useRef<HTMLCanvasElement>(null)
   const recording = useRecording(stageCanvasRef)
@@ -62,23 +74,40 @@ export default function Studio() {
   const [sessionElapsed, setSessionElapsed] = useState(0)
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>('stage')
   const [voiceEnabled, setVoiceEnabled] = useState(true)
-  const [privateVoicePack, setPrivateVoicePack] = useState<PrivateVoicePack | null>(null)
   const [voiceMode, setVoiceMode] = useState<'private-local' | 'browser-fallback' | 'silent'>('silent')
   const voiceInputRef = useRef<HTMLInputElement>(null)
   const bp = useBreakpoint()
 
   useEffect(() => () => revokePrivateVoicePack(privateVoicePack), [privateVoicePack])
 
-  const importPrivateVoicePack = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+  const importPrivateVoicePack = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? [])
       .filter(file => /\.(wav|mp3|ogg|webm|m4a)$/i.test(file.name))
-    const next = mapPrivateVoiceFiles(files, manifest.turns)
-    setPrivateVoicePack(previous => {
-      revokePrivateVoicePack(previous)
-      return next.count ? next : null
-    })
     event.target.value = ''
-  }, [manifest.turns])
+    if (importingVoiceRef.current || episodeStarting.current || recording.takeState === 'recording') return
+    const next = mapPrivateVoiceFiles(files, sourceManifest.turns)
+    if (!next.count) {
+      setEpisodeError('No matching episode audio files were found. The previous pack was kept.')
+      return
+    }
+    importingVoiceRef.current = true
+    setImportingVoice(true)
+    setEpisodeError('')
+    playback.pause()
+    try {
+      const durations = await measurePrivateVoicePack(next)
+      if (!mounted.current) { revokePrivateVoicePack(next); return }
+      playback.pause()
+      playback.seek(0)
+      setPrivateVoicePack({ ...next, durations })
+    } catch {
+      revokePrivateVoicePack(next)
+      if (mounted.current) setEpisodeError('One or more audio files could not be read. The previous pack was kept.')
+    } finally {
+      importingVoiceRef.current = false
+      if (mounted.current) setImportingVoice(false)
+    }
+  }
 
   useEffect(() => {
     const el = stageContainerRef.current
@@ -141,6 +170,7 @@ export default function Studio() {
   }, [scene, playback.frame, isRecording, recording.lipSync])
 
   const startEpisodePlayback = async (restart: boolean) => {
+    if (importingVoiceRef.current) return
     setEpisodeError('')
     if (scene === 'episode-pilot') {
       try { await episodeBus.unlock() } catch {
@@ -154,7 +184,7 @@ export default function Studio() {
 
   const handleRecord = async () => {
     if (scene !== 'episode-pilot') { await recording.startRecording(); return }
-    if (episodeStarting.current) return
+    if (episodeStarting.current || importingVoiceRef.current) return
     if (!voiceEnabled || privateVoicePack?.count !== manifest.turns.length) {
       setEpisodeError('Turn on episode voices and import audio for all lines before recording. Browser rehearsal voices are not included in exports.')
       return
@@ -224,6 +254,7 @@ export default function Studio() {
             <div className="flex items-center gap-1">
               <button
                 type="button"
+                disabled={isRecording || importingVoice}
                 onClick={() => setVoiceEnabled(value => !value)}
                 className="px-2 py-1 rounded border border-studio-border text-[9px] font-bold tracking-wider text-studio-accent"
                 aria-pressed={voiceEnabled}
@@ -232,11 +263,12 @@ export default function Studio() {
               </button>
               <button
                 type="button"
+                disabled={isRecording || importingVoice}
                 onClick={() => voiceInputRef.current?.click()}
                 className="px-2 py-1 rounded border border-studio-border text-[9px] font-bold tracking-wider text-studio-muted hover:text-studio-text"
                 title="Import a locally rendered private voice pack. Files stay in this browser."
               >
-                {privateVoicePack ? `${privateVoicePack.count}/${manifest.turns.length} LOCAL` : 'IMPORT LOCAL'}
+                {importingVoice ? 'CHECKING AUDIO…' : privateVoicePack ? `${privateVoicePack.count}/${manifest.turns.length} LOCAL` : 'IMPORT LOCAL'}
               </button>
               <input
                 ref={voiceInputRef}
