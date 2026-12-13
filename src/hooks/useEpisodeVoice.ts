@@ -10,6 +10,8 @@ interface EpisodeVoiceOptions {
   speaker?: Speaker
   text?: string
   localAudio?: string
+  routeAudio?: (audio: HTMLAudioElement) => (() => void) | undefined
+  allowFallback?: boolean
   onMode?: (mode: 'private-local' | 'browser-fallback' | 'silent') => void
 }
 
@@ -23,6 +25,8 @@ export function useEpisodeVoice({
   text,
   localAudio,
   onMode,
+  routeAudio,
+  allowFallback = true,
 }: EpisodeVoiceOptions) {
   useEffect(() => {
     if (!enabled || !isPlaying || !text || typeof window === 'undefined') {
@@ -36,26 +40,33 @@ export function useEpisodeVoice({
       const audio = new Audio(localAudio)
       audio.preload = 'auto'
       audio.volume = 0.95
+      const disconnect = routeAudio?.(audio)
+      let active = true
       const playLocal = async () => {
         try {
           window.speechSynthesis?.cancel()
           await audio.play()
-          onMode?.('private-local')
+          if (active) onMode?.('private-local')
         } catch {
           // Autoplay can be blocked until the user presses Play. In that case
           // fall back to the browser voice instead of leaving the stage silent.
-          onMode?.('browser-fallback')
-          speakBrowserVoice()
+          if (!active) return
+          onMode?.(allowFallback ? 'browser-fallback' : 'silent')
+          if (allowFallback) speakBrowserVoice()
         }
       }
       void playLocal()
       return () => {
+        active = false
         audio.pause()
-        audio.currentTime = 0
+        disconnect?.()
+        audio.removeAttribute('src')
+        audio.load()
+        window.speechSynthesis?.cancel()
       }
     }
 
-    if (!('speechSynthesis' in window)) {
+    if (!allowFallback || !('speechSynthesis' in window)) {
       onMode?.('silent')
       return
     }
@@ -77,7 +88,7 @@ export function useEpisodeVoice({
   // turnId makes the dependency explicit for packs whose files are keyed by
   // the stable manifest ID instead of the array position.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, isPlaying, speaker, text, turnIndex, turnId, localAudio])
+  }, [enabled, isPlaying, speaker, text, turnIndex, turnId, localAudio, routeAudio, allowFallback])
 
   useEffect(() => () => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
