@@ -34,7 +34,11 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   const isRecordingRef = useRef<boolean>(false)
 
   const updateLevels = useCallback(() => {
-    if (!analyserRef.current) return
+    if (!analyserRef.current) {
+      setState(s => ({ ...s, duration: Date.now() - startTimeRef.current }))
+      rafRef.current = requestAnimationFrame(updateLevels)
+      return
+    }
     const data = new Uint8Array(analyserRef.current.frequencyBinCount)
     analyserRef.current.getByteFrequencyData(data)
     const levels = Array.from(data.slice(0, 32)).map(v => v / 255)
@@ -67,54 +71,47 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
     isRecordingRef.current = false
   }, [])
 
-  const startRecording = useCallback(async () => {
+  const startRecording = useCallback(async (episodeTrack?: MediaStreamTrack) => {
     // Prevent double-start
-    if (isRecordingRef.current) return
+    if (isRecordingRef.current) return false
     isRecordingRef.current = true
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          sampleRate: 48000,
-        },
-      })
-      streamRef.current = stream
-
-      const audioCtx = new AudioContext({ sampleRate: 48000 })
-      audioContextRef.current = audioCtx
-
-      // Resume AudioContext if it was created in suspended state (Safari)
-      if (audioCtx.state === 'suspended') {
-        await audioCtx.resume()
+      const canvas = canvasRef?.current
+      if (episodeTrack && (!canvas || typeof canvas.captureStream !== 'function')) {
+        throw new Error('Canvas capture is not available')
+      }
+      let audioTrack: MediaStreamTrack
+      if (episodeTrack) {
+        if (episodeTrack.readyState !== 'live') throw new Error('Episode audio is unavailable')
+        audioTrack = episodeTrack.clone()
+        recordStreamRef.current = new MediaStream([audioTrack])
+      } else {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, sampleRate: 48000 },
+        })
+        streamRef.current = stream
+        const audioCtx = new AudioContext({ sampleRate: 48000 })
+        audioContextRef.current = audioCtx
+        if (audioCtx.state === 'suspended') await audioCtx.resume()
+        const source = audioCtx.createMediaStreamSource(stream)
+        const analyser = audioCtx.createAnalyser()
+        analyser.fftSize = 64
+        analyser.smoothingTimeConstant = 0.6
+        source.connect(analyser)
+        analyserRef.current = analyser
+        const mixedAudio = audioCtx.createMediaStreamDestination()
+        source.connect(mixedAudio)
+        audioTrack = mixedAudio.stream.getAudioTracks()[0]
+        recordStreamRef.current = new MediaStream([audioTrack])
+        await lipSyncEngineRef.current.connect(stream)
       }
 
-      const source = audioCtx.createMediaStreamSource(stream)
-      const analyser = audioCtx.createAnalyser()
-      analyser.fftSize = 64
-      analyser.smoothingTimeConstant = 0.6
-      source.connect(analyser)
-      analyserRef.current = analyser
+      const canvasStream = canvas?.captureStream(30)
+      if (episodeTrack && !canvasStream?.getVideoTracks().length) throw new Error('No stage video track')
 
-      // Capture the rendered studio canvas and live microphone together so
-      // recording happens directly inside the production hub.
-      const mixedAudio = audioCtx.createMediaStreamDestination()
-      source.connect(mixedAudio)
-      const canvasStream = canvasRef?.current?.captureStream(30)
-
-      if (!canvasStream || canvasStream.getVideoTracks().length === 0) {
-        console.warn('Canvas stream unavailable — recording audio only')
-      }
-
-      const recordStream = new MediaStream([
-        ...(canvasStream?.getVideoTracks() ?? []),
-        ...mixedAudio.stream.getAudioTracks(),
-      ])
+      const recordStream = new MediaStream([...(canvasStream?.getVideoTracks() ?? []), audioTrack])
       recordStreamRef.current = recordStream
-
-      await lipSyncEngineRef.current.connect(stream)
 
       // Select the best available codec with bitrate targets for quality
       const mimeType = [
@@ -175,7 +172,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
         // but we keep the blob/url for playback. Only release the recording
         // session's live resources.
         recordStream.getTracks().forEach(track => track.stop())
-        if (audioCtx.state !== 'closed') void audioCtx.close()
+        if (audioContextRef.current && audioContextRef.current.state !== 'closed') void audioContextRef.current.close()
         recordStreamRef.current = null
         audioContextRef.current = null
         analyserRef.current = null
@@ -187,6 +184,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
       recorder.start(100) // 100ms timeslice for smooth progress
       setState(s => ({ ...s, takeState: 'recording', duration: 0 }))
       rafRef.current = requestAnimationFrame(updateLevels)
+      return true
     } catch (err) {
       console.error('Recording failed to start:', err)
       isRecordingRef.current = false
@@ -197,8 +195,9 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
         audioLevels: new Array(32).fill(0),
         lipSync: { viseme: 'rest', weight: 0, energy: 0 },
       }))
+      return false
     }
-  }, [updateLevels, cleanupSession])
+  }, [updateLevels, cleanupSession, canvasRef])
 
   const stopRecording = useCallback(() => {
     if (mediaRecorderRef.current?.state === 'recording') {
