@@ -455,6 +455,11 @@ export default function Studio() {
             {episodeError && <p role="alert" className="p-2 text-sm text-red-300">{episodeError}</p>}
 
             {/* Controls */}
+            {recording.recordingError && (
+              <p role="alert" className="px-3 py-2 text-sm text-red-300">
+                {recording.recordingError}
+              </p>
+            )}
             <Controls
               isPlaying={playback.isPlaying}
               takeState={recording.takeState}
