@@ -397,3 +397,18 @@ body {
   .hub-host-image-wrap { border-radius: .7rem; }
   .hub-host-portrait figcaption { align-items: flex-start; flex-direction: column; gap: .4rem; }
 }
+
+/* Compact checklist for an episode pilot's recording prerequisites. */
+.studio-preflight{--preflight:#bcdfd9;display:flex;align-items:center;gap:.55rem .85rem;min-width:0;flex-wrap:wrap;flex-shrink:0;padding:.4rem .68rem;margin:.28rem 0;border:1px solid rgba(116,177,170,.32);border-radius:.64rem;background:linear-gradient(110deg,#14232b,#0e171f 72%);color:#e5eeee}
+.studio-preflight-ready{--preflight:#a8f2d3}
+.studio-preflight-pending{--preflight:#b8d9e8}
+.studio-preflight-attention{--preflight:#f5ca82}
+.studio-preflight-live{--preflight:#ffaaa2}
+.studio-preflight-name{display:flex;align-items:center;gap:.36rem;color:var(--preflight);font-size:.58rem;font-weight:750;letter-spacing:.16em;text-transform:uppercase}
+.studio-preflight-status{display:flex;min-width:0;flex:1;gap:.12rem .65rem;align-items:baseline;flex-wrap:wrap}
+.studio-preflight-status strong{font-size:.72rem;color:var(--preflight)}
+.studio-preflight-status span,.studio-preflight-audio{font-size:.65rem;color:#b2c5ce}
+.studio-preflight-audio{padding:.13rem .37rem;border-radius:999px;border:1px solid #3b5961;white-space:nowrap}
+.studio-preflight-action{border:1px solid #59757b;border-radius:.42rem;padding:.18rem .44rem;color:#edfaf5;background:#1b323a;font-size:.65rem;font-weight:650}
+.studio-preflight-action:focus-visible{outline:2px solid var(--preflight);outline-offset:2px}
+@media(max-width:620px){.studio-preflight{gap:.25rem .46rem;padding:.31rem .44rem}.studio-preflight-name{display:none}.studio-preflight-status{flex-basis:65%}.studio-preflight-status span{line-height:1.2}.studio-preflight-audio{font-size:.58rem}}
