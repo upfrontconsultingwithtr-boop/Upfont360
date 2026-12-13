@@ -3,7 +3,8 @@ import { APPROVED_HOST_FRAMES } from '@/lib/approved-host-frames'
 import { useRef, useEffect, useState, type RefObject } from 'react'
 import { CameraShot } from '@/lib/types'
 import { DirectorFrame } from '@/lib/performance-director'
-import { drawCharacter, createDefaultCharacterState } from '@/lib/character-rig'
+import type { VoiceLipSyncState } from '@/lib/voice-lip-sync'
+import type { CameraFeeds } from '@/hooks/useLiveCameras'
 
 interface StageProps {
   frame: DirectorFrame | null
@@ -11,7 +12,14 @@ interface StageProps {
   width: number
   height: number
   isRecording?: boolean
+  liveFeeds?: CameraFeeds
+  broadcast?: boolean
+  showCaptions?: boolean
+  suspended?: boolean
+  onCapturedFrame?: () => void
   canvasRef?: RefObject<HTMLCanvasElement>
+  avatarSpeech?: { host: 'tiff' | 'reco'; signal: VoiceLipSyncState }
+  soloHost?: 'tiff' | 'reco'
 }
 
 function drawCitySkylightWindows(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -545,9 +553,10 @@ function drawStudioBackground(ctx: CanvasRenderingContext2D, w: number, h: numbe
  * Paint exactly the two front reference poses, clipped to their silhouettes.
  * All composition occurs on the canvas read by MediaRecorder.
  */
-function drawApprovedCast(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number) {
+function drawApprovedCast(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number, soloHost?: StageProps['soloHost']) {
   const cardH = h * 1.13
   for (const [name, anchor] of [['tiff', 0.315], ['reco', 0.685]] as const) {
+    if(soloHost && name!==soloHost)continue
     const card = APPROVED_HOST_FRAMES[name]
     const srcX = img.naturalWidth * card.left
     const srcW = img.naturalWidth * (card.right - card.left)
@@ -573,115 +582,201 @@ function drawApprovedCast(ctx: CanvasRenderingContext2D, img: HTMLImageElement, 
   }
 }
 
-interface CameraTransform {
-  x: number
-  y: number
-  scale: number
-}
-
-function getCameraTransform(shot: CameraShot, w: number, h: number): CameraTransform {
-  switch (shot) {
-    case 'closeup-tiff':
-      return { x: w * 0.2, y: h * 0.02, scale: 1.6 }
-    case 'closeup-reco':
-      return { x: -w * 0.2, y: h * 0.02, scale: 1.6 }
-    case 'over-shoulder-tiff':
-      return { x: w * 0.1, y: 0, scale: 1.35 }
-    case 'over-shoulder-reco':
-      return { x: -w * 0.1, y: 0, scale: 1.35 }
-    case 'wide':
-    default:
-      return { x: 0, y: 0, scale: 1 }
+// Calibrated over the approved public artwork. This is a lightweight,
+ // audio-driven mouth layer, not a neural likeness renderer.
+function drawAvatarMouth(ctx:CanvasRenderingContext2D, img:HTMLImageElement, speech:NonNullable<StageProps['avatarSpeech']>, w:number,h:number) {
+  const {host,signal}=speech
+  if(signal.viseme==='rest'||signal.energy<0.05||signal.weight<0.04)return false
+  const card=APPROVED_HOST_FRAMES[host]
+  const cardH=h*1.13
+  const cardW=cardH*img.naturalWidth*(card.right-card.left)/img.naturalHeight
+  const x=w*(host==='tiff'?.315:.685)+(host==='tiff'?.569-.5:.521-.5)*cardW
+  const y=h*.105+(host==='tiff'?.147:.128)*cardH
+  const rounded=signal.viseme==='oh'||signal.viseme==='oo'||signal.viseme==='wq'
+  const closed=signal.viseme==='mbp'||signal.viseme==='fv'
+  const weight=Math.max(0,Math.min(1,signal.weight))
+  const a=(host==='tiff'?10.5:12)*(rounded?.67:1)
+  const b=closed?.85:1+Math.min(1,weight*1.2)*4.2
+  ctx.save()
+  ctx.globalAlpha=.38+weight*.55
+  ctx.beginPath()
+  ctx.moveTo(x-a,y)
+  ctx.quadraticCurveTo(x,y-b,x+a,y-.3)
+  ctx.quadraticCurveTo(x,y+b*1.45,x-a,y)
+  ctx.closePath()
+  ctx.fillStyle=host==='tiff'?'#421f21':'#261310'
+  ctx.fill()
+  if(!closed&&signal.viseme==='ee'){
+    ctx.beginPath()
+    ctx.ellipse(x,y-.25,a*.64,.62,0,0,2*Math.PI)
+    ctx.fillStyle='#f5dbb7'
+    ctx.fill()
   }
+  ctx.restore()
+  return true
 }
 
-export default function Stage({ frame, camera, isRecording = false, canvasRef: forwardedCanvasRef }: StageProps) {
-  // Flexbox can briefly report only the controls row as the stage height.
-  // Normalize to a broadcast-safe 16:9 working height before any canvas math.
-  const width = 960
-  const height = 540
-  const internalCanvasRef = useRef<HTMLCanvasElement>(null)
-  const canvasRef = forwardedCanvasRef ?? internalCanvasRef
-  const portraitImageRef = useRef<HTMLImageElement | null>(null)
-  const [, setPortraitReady] = useState(false)
-  const cameraRef = useRef<CameraTransform>({ x: 0, y: 0, scale: 1 })
-  const timeRef = useRef(0)
+function drawCameraInset(ctx:CanvasRenderingContext2D, video:HTMLVideoElement, x:number, y:number, w:number,h:number,name:string) {
+  if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return false
+  const sourceRatio = video.videoWidth / video.videoHeight
+  const frameRatio = w / h
+  const cropW = sourceRatio > frameRatio ? Math.round(video.videoHeight * frameRatio) : video.videoWidth
+  const cropH = sourceRatio > frameRatio ? video.videoHeight : Math.round(video.videoWidth / frameRatio)
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(x,y,w,h,10)
+  ctx.clip()
+  ctx.drawImage(video,(video.videoWidth-cropW)/2,(video.videoHeight-cropH)/2,cropW,cropH,x,y,w,h)
+  const shade = ctx.createLinearGradient(0,y+h-64,0,y+h)
+  shade.addColorStop(0,'rgba(6,19,27,0)')
+  shade.addColorStop(1,'rgba(6,19,27,0.92)')
+  ctx.fillStyle=shade
+  ctx.fillRect(x,y+h-64,w,64)
+  ctx.fillStyle='#a7faf1'
+  ctx.font='600 14px system-ui'
+  ctx.textAlign='left'
+  ctx.textBaseline='middle'
+  ctx.fillText(name+' • LIVE CAMERA',x+14,y+h-18)
+  ctx.restore()
+  ctx.save()
+  ctx.strokeStyle='#38c3b6'
+  ctx.lineWidth=1.5
+  ctx.beginPath()
+  ctx.roundRect(x,y,w,h,10)
+  ctx.stroke()
+  ctx.restore()
+  return true
+}
+
+function drawBroadcastCaption(ctx:CanvasRenderingContext2D, frame:DirectorFrame|null) {
+  if (!frame?.captionText || !frame.captionSpeaker) return
+  const speaker = frame.captionSpeaker === 'tiff' ? 'TIFF' : frame.captionSpeaker === 'reco' ? 'RECO' : 'GUEST'
+  const text = frame.captionText.replace(/\s+/g,' ').trim()
+  if (!text) return
+  ctx.save()
+  ctx.font='600 20px system-ui'
+  const lines:string[]=[]
+  let part=''
+  for (const word of text.split(' ')) {
+    const next = part ? part+' '+word : word
+    if (part && ctx.measureText(next).width>720) {lines.push(part);part=word}
+    else part=next
+  }
+  if (part) lines.push(part)
+  const shown = lines.slice(0,3)
+  if (lines.length>3) shown[2] = shown[2].slice(0,66).trimEnd() + '…'
+  const boxH = 50 + shown.length*25
+  const y = 522-boxH
+  ctx.beginPath()
+  ctx.roundRect(88,y,784,boxH,10)
+  ctx.fillStyle='rgba(6,14,24,0.94)'
+  ctx.fill()
+  ctx.fillStyle=frame.captionSpeaker === 'tiff' ? '#efcd84' : '#aaf5ee'
+  ctx.font='700 12px system-ui'
+  ctx.textAlign='left'
+  ctx.textBaseline='middle'
+  ctx.fillText(speaker,109,y+19)
+  ctx.fillStyle='#fff'
+  ctx.font='600 20px system-ui'
+  shown.forEach((line,i)=>ctx.fillText(line,109,y+42+i*25,730))
+  ctx.restore()
+}
+
+export default function Stage({
+  frame,camera,isRecording=false,liveFeeds,broadcast=false,showCaptions=false,suspended=false,avatarSpeech,soloHost,onCapturedFrame,canvasRef:forwardedCanvasRef,
+}: StageProps) {
+  const width=960
+  const height=540
+  const internalCanvasRef=useRef<HTMLCanvasElement>(null)
+  const canvasRef=forwardedCanvasRef??internalCanvasRef
+  const portraitImageRef=useRef<HTMLImageElement|null>(null)
+  const [assetState,setAssetState]=useState<'loading'|'ready'|'failed'>('loading')
+  const current=useRef({frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost})
+
+  useEffect(() => { current.current={frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost} })
+  useEffect(() => {
+    const image=new Image()
+    image.onload=()=>{portraitImageRef.current=image;setAssetState('ready')}
+    image.onerror=()=>setAssetState('failed')
+    image.src='/tiff-reco-fullbody.webp'
+    return ()=>{image.onload=null;image.onerror=null}
+  },[])
 
   useEffect(() => {
-    const image = new Image()
-    image.src = '/tiff-reco-fullbody.webp'
-    image.onload = () => {
-      portraitImageRef.current = image
-      setPortraitReady(true)
+    if (suspended) return
+    const canvas=canvasRef.current
+    const ctx=canvas?.getContext('2d')
+    if (!canvas||!ctx) return
+    if (canvas.width!==width) canvas.width=width
+    if (canvas.height!==height) canvas.height=height
+    const set=document.createElement('canvas')
+    set.width=width
+    set.height=height
+    const setContext=set.getContext('2d')
+    if(!setContext)return
+    let lastPortrait:HTMLImageElement|null|undefined
+    let lastSoloHost:StageProps['soloHost']
+    let frameId=0
+    let last=0
+    let lastX=0,lastY=0,lastScale=1
+    const loop=(time:number)=>{
+      frameId=requestAnimationFrame(loop)
+      if (time-last<31 && last) return
+      const factor=Math.min(1,1-Math.exp(-(time-last)/120))
+      last=time
+      const data=current.current
+      const phase=time/1000
+      const portrait=portraitImageRef.current
+      if (lastPortrait!==portrait || lastSoloHost!==data.soloHost) {
+        lastPortrait=portrait
+        lastSoloHost=data.soloHost
+        setContext.clearRect(0,0,width,height)
+        drawStudioBackground(setContext,width,height,false,0,false)
+        if(portrait)drawApprovedCast(setContext,portrait,width,height,data.soloHost)
+        drawNewsDesk(setContext,width,height)
+        drawDeskProps(setContext,width,height)
+        drawDeskMicrophones(setContext,width,height)
+      }
+      const feeds=data.liveFeeds
+      const cameras=Boolean(feeds?.shared||feeds?.tiff||feeds?.reco)
+      const isTiff=data.broadcast&&data.camera==='closeup-tiff'
+      const isReco=data.broadcast&&data.camera==='closeup-reco'
+      const close=isTiff||isReco
+      const fullInset=feeds?.shared || (isTiff?feeds?.tiff:isReco?feeds?.reco:undefined)
+      const pushIn=close&&!fullInset
+      lastX+=(pushIn?(isTiff?width*0.185:-width*0.185)-lastX:-lastX)*factor
+      lastY+=((pushIn?height*0.132:0)-lastY)*factor
+      lastScale+=((pushIn?1.86:1)-lastScale)*factor
+      ctx.setTransform(1,0,0,1,0,0)
+      ctx.fillStyle='#080e18'
+      ctx.fillRect(0,0,width,height)
+      ctx.save()
+      ctx.translate(width/2,height/2)
+      ctx.scale(lastScale,lastScale)
+      ctx.translate(-width/2+lastX,-height/2+lastY)
+      ctx.drawImage(set,0,0)
+      const animated=!!(portrait && data.avatarSpeech && drawAvatarMouth(ctx,portrait,data.avatarSpeech,width,height))
+      if(data.avatarSpeech)canvas.dataset.avatarMotion=animated?'active':'rest'
+      ctx.restore()
+      if (cameras) {
+        if (fullInset) drawCameraInset(ctx,fullInset,224,74,512,326,feeds?.shared?'TIFF & RECO':isTiff?'TIFF':'RECO')
+        else if (!close && feeds) {
+          if (feeds.tiff) drawCameraInset(ctx,feeds.tiff,68,85,390,275,'TIFF')
+          if (feeds.reco) drawCameraInset(ctx,feeds.reco,502,85,390,275,'RECO')
+        }
+      }
+      drawTallyLight(ctx,width,height,data.isRecording,phase)
+      if(data.showCaptions) drawBroadcastCaption(ctx,data.frame)
+      if(data.isRecording)onCapturedFrame?.()
     }
-  }, [])
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-
-    const dpr = 1
-    canvas.width = width * dpr
-    canvas.height = height * dpr
-    ctx.scale(dpr, dpr)
-
-    timeRef.current += 0.016
-
-    // Smooth camera
-    const target = getCameraTransform(camera, width, height)
-    const lerp = 0.12
-    cameraRef.current = {
-      x: cameraRef.current.x + (target.x - cameraRef.current.x) * lerp,
-      y: cameraRef.current.y + (target.y - cameraRef.current.y) * lerp,
-      scale: cameraRef.current.scale + (target.scale - cameraRef.current.scale) * lerp,
-    }
-    const cam = cameraRef.current
-
-    ctx.clearRect(0, 0, width, height)
-
-    // Likeness review mode uses the approved portrait as the authoritative
-    // frame. Render it directly to the recording canvas before any procedural
-    // set layers can obscure it.
-    const directPortrait = portraitImageRef.current
-    if (directPortrait) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      drawStudioBackground(ctx, width, height, isRecording, timeRef.current, false)
-      drawApprovedCast(ctx, directPortrait, width, height)
-      drawNewsDesk(ctx, width, height)
-      drawDeskProps(ctx, width, height)
-      drawDeskMicrophones(ctx, width, height)
-      drawTallyLight(ctx, width, height, isRecording, timeRef.current)
-      return
-    }
-
-    // Apply camera
-    ctx.save()
-    ctx.translate(width / 2, height / 2)
-    ctx.scale(cam.scale, cam.scale)
-    ctx.translate(-width / 2 + cam.x, -height / 2 + cam.y)
-
-    drawStudioBackground(ctx, width, height, isRecording, timeRef.current)
-
-    const tiffState = frame?.tiff ?? createDefaultCharacterState('tiff')
-    const recoState = frame?.reco ?? createDefaultCharacterState('reco')
-    const charScale = Math.min(width, height) * 0.0025
-    const charY = height * 0.52
-    drawCharacter(ctx, tiffState, width * 0.3, charY, charScale, false)
-    drawCharacter(ctx, recoState, width * 0.7, charY, charScale, true)
-    ctx.restore()
-  })
+    frameId=requestAnimationFrame(loop)
+    return ()=>cancelAnimationFrame(frameId)
+  },[canvasRef,suspended,onCapturedFrame])
 
   return (
     <div className="relative h-full w-full overflow-hidden">
-      <canvas
-        ref={canvasRef}
-        width={width}
-        height={height}
-        className="absolute inset-0 w-full h-full object-contain"
-        style={{ imageRendering: 'auto' }}
-      />
+      <canvas ref={canvasRef} data-ready={assetState==='ready'} width={width} height={height} className="absolute inset-0 h-full w-full object-contain" aria-label="Upfront 360 broadcast stage" />
+      {assetState==='failed' && <p role="alert" className="absolute inset-x-0 bottom-0 bg-black/85 p-2 text-center text-xs text-red-300">The approved host artwork could not load. Reload the studio before recording.</p>}
     </div>
   )
 }
