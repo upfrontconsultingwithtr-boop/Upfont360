@@ -607,7 +607,20 @@ export default function Stage({ frame, camera, width, height, isRecording = fals
     ctx.scale(cam.scale, cam.scale)
     ctx.translate(-width / 2 + cam.x, -height / 2 + cam.y)
 
-    drawStudioBackground(ctx, width, height, isRecording, timeRef.current)
+    // The likeness composition owns the stage background. Keeping the legacy
+    // skyline pass here causes it to repaint over the lower half of the
+    // reference portrait during the live render loop.
+    const portraitForFrame = portraitImageRef.current
+    if (!portraitForFrame) {
+      drawStudioBackground(ctx, width, height, isRecording, timeRef.current)
+    } else {
+      const stageGrad = ctx.createLinearGradient(0, 0, 0, height)
+      stageGrad.addColorStop(0, '#031c22')
+      stageGrad.addColorStop(0.7, '#062a31')
+      stageGrad.addColorStop(1, '#080a12')
+      ctx.fillStyle = stageGrad
+      ctx.fillRect(0, 0, width, height)
+    }
 
     const tiffState = frame?.tiff ?? createDefaultCharacterState('tiff')
     const recoState = frame?.reco ?? createDefaultCharacterState('reco')
