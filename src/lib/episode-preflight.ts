@@ -20,10 +20,12 @@ export function episodePreflight(input:{
   live:number
   voiceOn:boolean
   microphone:boolean|null
+  finalizing?:boolean
 }):PreflightResult{
   const {needed,loaded,live}=input
   const audio=needed?loaded+'/'+needed+' local voice cues':live?'Live mic only':'No scripted cues'
   const state=(label:string,detail:string,tone:PreflightResult['tone'],action:PreflightAction='none'):PreflightResult=>({label,detail,tone,action,audio})
+  if(input.finalizing)return state('Finishing the take','The browser is assembling the video and sound. Keep this tab open.','pending')
   if(input.recording)return state('Recording now','This take stays in this browser. Keep the studio open.','live')
   if(input.takeReady)return state('Take ready','Review, download, or keep this take before recording again.','ready')
   if(input.preparing)return state('Preparing the take','Checking the stage and local audio.','pending')

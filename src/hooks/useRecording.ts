@@ -14,6 +14,7 @@ interface RecordingState {
 
 export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   const [recordingError, setRecordingError] = useState<string | null>(null)
+  const [isFinalizing,setIsFinalizing]=useState(false)
   const [state, setState] = useState<RecordingState>({
     takeState: 'empty',
     audioBlob: null,
@@ -31,7 +32,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   const streamRef = useRef<MediaStream | null>(null)
   const recordStreamRef = useRef<MediaStream | null>(null)
   const audioContextRef = useRef<AudioContext | null>(null)
-  const chunksRef = useRef<Blob[]>([])
+  const stopTimer=useRef<number|null>(null)
   const rafRef = useRef<number>(0)
   const startTimeRef = useRef<number>(0)
   const lipSyncEngineRef = useRef<VoiceLipSyncEngine>(new VoiceLipSyncEngine())
@@ -63,6 +64,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   /** Release every resource tied to a recording session */
   const cleanupSession = useCallback(() => {
     cancelAnimationFrame(rafRef.current)
+    if(stopTimer.current!==null){window.clearTimeout(stopTimer.current);stopTimer.current=null}
     streamRef.current?.getTracks().forEach(t => t.stop())
     streamRef.current = null
     recordStreamRef.current?.getTracks().forEach(t => t.stop())
@@ -83,6 +85,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
     // Prevent double-start
     if (isRecordingRef.current) return false
     setRecordingError(null)
+    setIsFinalizing(false)
     const canvas = canvasRef?.current
     if (!canvas || typeof canvas.captureStream !== 'function' || typeof MediaRecorder !== 'function') {
       setRecordingError('This browser cannot record the stage here. You can still rehearse, or open the studio in an updated browser to record.')
@@ -153,13 +156,15 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
       }
 
       const recorder = new MediaRecorder(recordStream, recorderOptions)
-      chunksRef.current = []
+      const chunks:Blob[]=[]
 
       recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data)
+        if (mediaRecorderRef.current===recorder && e.data.size > 0) chunks.push(e.data)
       }
 
       recorder.onerror = (e) => {
+        if(mediaRecorderRef.current!==recorder)return
+        setIsFinalizing(false)
         console.error('MediaRecorder error:', e)
         setRecordingError('The take stopped unexpectedly and was not saved. Try recording again.')
         recorder.onstop = null
@@ -173,8 +178,11 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
       }
 
       recorder.onstop = () => {
+        if(mediaRecorderRef.current!==recorder)return
+        if(stopTimer.current!==null){window.clearTimeout(stopTimer.current);stopTimer.current=null}
+        setIsFinalizing(false)
         isRecordingRef.current = false
-        if (chunksRef.current.length === 0) {
+        if (chunks.length === 0) {
           setRecordingError('No video was saved. Let the take run a little longer before stopping, then try again.')
           cleanupSession()
           setState(s => ({
@@ -186,8 +194,8 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
           return
         }
 
-        const type = recorder.mimeType || chunksRef.current.find(chunk => chunk.type)?.type || mimeType || ''
-        const blob = new Blob(chunksRef.current, { type })
+        const type = recorder.mimeType || chunks.find(chunk => chunk.type)?.type || mimeType || ''
+        const blob = new Blob(chunks, { type })
         if(!mounted.current){cleanupSession();return}
         if(takeUrl.current) URL.revokeObjectURL(takeUrl.current)
         const url = URL.createObjectURL(blob)
@@ -204,6 +212,10 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
         // Don't call cleanupSession here — the stream tracks are stopped
         // but we keep the blob/url for playback. Only release the recording
         // session's live resources.
+        cancelAnimationFrame(rafRef.current)
+        streamRef.current?.getTracks().forEach(track=>track.stop())
+        streamRef.current=null
+        lipSyncEngineRef.current.disconnect()
         recordStream.getTracks().forEach(track => track.stop())
         if (audioContextRef.current && audioContextRef.current.state !== 'closed') void audioContextRef.current.close().catch(() => {})
         recordStreamRef.current = null
@@ -217,6 +229,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
       mediaRecorderRef.current = recorder
       startTimeRef.current = Date.now()
       recorder.start(100) // 100ms timeslice for smooth progress
+      try{canvasVideoTrack.current?.requestFrame?.()}catch{}
       setState(s => ({ ...s, takeState: 'recording', duration: 0 }))
       rafRef.current = requestAnimationFrame(updateLevels)
       return true
@@ -241,14 +254,35 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   }, [updateLevels, cleanupSession, canvasRef])
 
   const stopRecording = useCallback(() => {
-    if (mediaRecorderRef.current?.state === 'recording') {
-      mediaRecorderRef.current.stop() // triggers onstop handler which finalizes blob
-    }
-    streamRef.current?.getTracks().forEach(t => t.stop())
-    streamRef.current = null
+    const recorder=mediaRecorderRef.current
+    if(recorder?.state!=='recording')return
+    setIsFinalizing(true)
     cancelAnimationFrame(rafRef.current)
-    lipSyncEngineRef.current.disconnect()
-  }, [])
+    // Keep streams in place until the recorder has emitted its final chunks.
+    // Drain pending data first, then let the stop event clear the session.
+    try{recorder.requestData()}catch{}
+    stopTimer.current=window.setTimeout(()=>{
+      if(mediaRecorderRef.current!==recorder)return
+      recorder.onstop=null;recorder.ondataavailable=null;recorder.onerror=null
+      cleanupSession()
+      setIsFinalizing(false)
+      setRecordingError('The browser did not finish this take. No file was saved. You can record again.')
+      setState(s=>({...s,takeState:'empty',audioLevels:new Array(32).fill(0),lipSync:{viseme:'rest',weight:0,energy:0}}))
+    },8000)
+    try{
+      recorder.stop()
+      // Stop the physical microphone on request; only the recorder-owned
+      // output tracks stay alive long enough to deliver the final bytes.
+      streamRef.current?.getTracks().forEach(track=>track.stop())
+      streamRef.current=null
+      lipSyncEngineRef.current.disconnect()
+    }catch{
+      cleanupSession()
+      setIsFinalizing(false)
+      setRecordingError('The browser could not finish this take. You can record again.')
+      setState(s=>({...s,takeState:'empty'}))
+    }
+  },[cleanupSession])
 
   const keepTake = useCallback(() => {
     setState(s => ({ ...s, takeState: 'kept' }))
@@ -293,6 +327,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   return {
     ...state,
     recordingError,
+    isFinalizing,
     requestVideoFrame,
     startRecording,
     stopRecording,

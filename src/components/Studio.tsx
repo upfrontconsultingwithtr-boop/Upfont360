@@ -123,6 +123,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
   },[])
   const recording = useRecording(stageCanvasRef)
   const [showPreview, setShowPreview] = useState(false)
+  const [outputNotice,setOutputNotice]=useState('')
   const [takeTitle,setTakeTitle] = useState('')
   const recordedCast = useRef<EpisodeCast | null>(null)
   const [startingEpisode,setStartingEpisode] = useState(false)
@@ -259,7 +260,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
   const requiredVoiceTurns=useMemo(()=>splitEpisodeCast(sourceManifest,castMode),[sourceManifest,castMode])
   const takePreflight=episodePreflight({
     stage:stageStatus,capture:captureSupport,pendingCamera:!!localCameras.pending,
-    preparing:startingEpisode||importingVoice||restoringVoice,recording:isRecording,
+    preparing:startingEpisode||importingVoice||restoringVoice,recording:isRecording,finalizing:recording.isFinalizing,
     takeReady:recording.takeState==='recorded',needed:requiredVoiceTurns.recorded.length,
     loaded:requiredVoiceTurns.recorded.filter(turn=>!!privateVoicePack?.files[turn.id]).length,
     live:requiredVoiceTurns.live.length,voiceOn:voiceEnabled,microphone:microphoneSupport,
@@ -276,21 +277,22 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     if(!isRecording)return
     const keepVideoVisible=()=>{
       if(document.visibilityState!=='hidden')return
-      if(episodeCaptureActive.current){
-        episodeCaptureActive.current=false
+      const wasEpisodeCapture=episodeCaptureActive.current
+      if(wasEpisodeCapture)episodeCaptureActive.current=false
+      recording.stopRecording()
+      if(wasEpisodeCapture){
         episodeBus.stopEpisodeTrack()
         episodeBus.stopMicrophone()
       }
       playback.pause()
       setTakeCaptions(null)
-      recording.stopRecording()
       setEpisodeError('Recording stopped when this tab was hidden. Review the partial take or retake with the studio open.')
     }
     document.addEventListener('visibilitychange',keepVideoVisible)
     return ()=>document.removeEventListener('visibilitychange',keepVideoVisible)
   },[isRecording,playback.pause,recording.stopRecording,episodeBus.stopEpisodeTrack,episodeBus.stopMicrophone])
 
-  const sessionStatus = isRecording ? 'RECORDING' : playback.isPlaying ? 'PLAYBACK' : 'IDLE'
+  const sessionStatus = recording.isFinalizing ? 'FINISHING' : isRecording ? 'RECORDING' : playback.isPlaying ? 'PLAYBACK' : 'IDLE'
   useEpisodeVoice({
     enabled: scene === 'episode-pilot' && voiceEnabled && !isRecording && !!currentTurn && !speakerIsLive(castMode,currentTurn.speaker),
     isPlaying: playback.isPlaying,
@@ -348,6 +350,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
   }
 
   const handleRecord = async () => {
+    setOutputNotice('')
     if (localCameras.pending) {
       setEpisodeError('Wait for camera permission to finish before recording.')
       return
@@ -435,16 +438,23 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
   }, [recording.audioUrl])
 
   const handleDownload = useCallback(() => {
-    if (!recording.audioBlob) return
-    const url = URL.createObjectURL(recording.audioBlob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    const ext = recording.audioBlob.type.includes('mp4') ? 'mp4' : 'webm'
-    anchor.download = `upfront-360-take-${new Date().toISOString().replace(/[:.]/g, '-')}.${ext}`
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    const original=recording.audioBlob
+    if(!original)return
+    setOutputNotice('')
+    try {
+      const url=URL.createObjectURL(original)
+      const anchor=document.createElement('a')
+      anchor.href=url
+      const ext=original.type.includes('mp4')?'mp4':'webm'
+      anchor.download='upfront-360-take-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(()=>URL.revokeObjectURL(url),5000)
+      if(mounted.current)setOutputNotice('Download sent to this browser. Check Downloads if it didn’t open.')
+    } catch {
+      if(mounted.current)setOutputNotice('Download could not start. The take is still available to preview or try again.')
+    }
   }, [recording.audioBlob])
 
   const downloadCaptions = () => {
@@ -860,6 +870,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
             </div>
 
             {startingEpisode && <p role="status" className="px-3 text-xs text-studio-accent">Preparing the take…</p>}
+            {outputNotice && <p aria-live="polite" className="px-3 text-xs text-studio-muted">{outputNotice}</p>}
             {episodeError && <p role="alert" className="p-2 text-sm text-red-300">{episodeError}</p>}
 
             {/* Controls */}
@@ -871,12 +882,13 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
             <Controls
               isPlaying={playback.isPlaying}
               takeState={recording.takeState}
-              transportLocked={scene === 'episode-pilot' && isRecording}
+              transportLocked={(scene === 'episode-pilot' && isRecording) || recording.isFinalizing}
               onPlay={() => { void startEpisodePlayback(false) }}
               onPause={playback.pause}
               onRestart={() => { void startEpisodePlayback(true) }}
               onRecord={() => { void handleRecord() }}
               onStopRecording={() => {
+                recording.stopRecording()
                 if (scene === 'episode-pilot') {
                   episodeCaptureActive.current = false
                   setTakeCaptions(null)
@@ -884,7 +896,6 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
                   episodeBus.stopEpisodeTrack()
                   episodeBus.stopMicrophone()
                 }
-                recording.stopRecording()
               }}
               onListen={handleListen}
               onDownload={handleDownload}
@@ -892,6 +903,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
               onRetake={() => { if (keepInProgress.current) return; setShowPreview(false); setTakeCaptions(null); setTakeTitle(''); recording.retake() }}
               onDelete={() => { if (keepInProgress.current) return; setShowPreview(false); setTakeCaptions(null); setTakeTitle(''); recording.deleteTake() }}
               audioLevels={recording.audioLevels}
+              finalizing={recording.isFinalizing}
               compact={isMobile}
             />
 
