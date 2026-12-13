@@ -296,6 +296,9 @@ export default function Studio() {
     if (changed) {
       setPrivateVoicePack(null)
       setVoiceStorageStatus('none')
+      setTakeCaptions(null)
+      // Never leave a take made for the old dialogue available under the new rundown.
+      recording.retake()
       void clearStoredPrivateVoicePack()
     }
     setDirectorDraft(draft)
