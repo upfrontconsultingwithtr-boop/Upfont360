@@ -14,13 +14,16 @@ jobs:
       - run: npm ci
       - run: npx next build
       - run: npm install -g firebase-tools
-      - run: |
-          test -n "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" || {
+      - name: Deploy to Firebase Hosting
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
             echo "FIREBASE_SERVICE_ACCOUNT is not configured for this repository."
             echo "Add the Firebase service-account JSON in Settings > Secrets and variables > Actions, then rerun this workflow."
             exit 1
-          }
-          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > /tmp/sa.json
+          fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > /tmp/sa.json
           export GOOGLE_APPLICATION_CREDENTIALS=/tmp/sa.json
           firebase deploy --only hosting:upfront-360-studio --project upfront-command-center
           rm -f /tmp/sa.json
