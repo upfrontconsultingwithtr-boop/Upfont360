@@ -5,6 +5,7 @@ import { createLikenessTestScene } from '@/lib/likeness-test-scene'
 import { createEpisodePilotScene } from '@/lib/episode-pilot-scene'
 import { usePlayback } from '@/hooks/usePlayback'
 import { useRecording } from '@/hooks/useRecording'
+import { useEpisodeAudioBus } from '@/hooks/useEpisodeAudioBus'
 import { useEpisodeVoice } from '@/hooks/useEpisodeVoice'
 import { mapPrivateVoiceFiles, revokePrivateVoicePack, PrivateVoicePack } from '@/lib/private-voice-pack'
 import { DirectorFrame } from '@/lib/performance-director'
@@ -51,6 +52,9 @@ export default function Studio() {
   const playback = usePlayback(manifest)
   const stageCanvasRef = useRef<HTMLCanvasElement>(null)
   const recording = useRecording(stageCanvasRef)
+  const episodeBus = useEpisodeAudioBus()
+  const episodeStarting = useRef(false)
+  const [episodeError, setEpisodeError] = useState('')
   const stageContainerRef = useRef<HTMLDivElement>(null)
   const [stageDims, setStageDims] = useState({ width: 960, height: 540 })
   const [autoStarted, setAutoStarted] = useState(false)
@@ -90,14 +94,14 @@ export default function Studio() {
   }, [])
 
   useEffect(() => {
-    if (sceneReady && !autoStarted) {
+    if (sceneReady && !autoStarted && scene !== 'episode-pilot') {
       const timer = setTimeout(() => {
         setAutoStarted(true)
         playback.play()
       }, 500)
       return () => clearTimeout(timer)
     }
-  }, [autoStarted, playback, sceneReady])
+  }, [autoStarted, playback, sceneReady, scene])
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -121,10 +125,12 @@ export default function Studio() {
     text: currentTurn?.text,
     localAudio: currentTurn ? privateVoicePack?.files[currentTurn.id] : undefined,
     onMode: setVoiceMode,
+    routeAudio: episodeBus.route,
+    allowFallback: !isRecording,
   })
 
   const liveFrame: DirectorFrame | null = useMemo(() => {
-    if (!isRecording || !playback.frame) return playback.frame
+    if (scene === 'episode-pilot' || !isRecording || !playback.frame) return playback.frame
     const frame = { ...playback.frame }
     const tiff = { ...frame.tiff }
     tiff.isSpeaking = true
@@ -132,7 +138,38 @@ export default function Studio() {
     tiff.visemeWeight = recording.lipSync.weight
     frame.tiff = tiff
     return frame
-  }, [playback.frame, isRecording, recording.lipSync])
+  }, [scene, playback.frame, isRecording, recording.lipSync])
+
+  const startEpisodePlayback = async (restart: boolean) => {
+    setEpisodeError('')
+    if (scene === 'episode-pilot') {
+      try { await episodeBus.unlock() } catch {
+        setEpisodeError('Local audio could not start in this browser.')
+        return
+      }
+    }
+    if (restart) playback.restart()
+    else playback.play()
+  }
+
+  const handleRecord = async () => {
+    if (scene !== 'episode-pilot') { await recording.startRecording(); return }
+    if (episodeStarting.current) return
+    if (!voiceEnabled || privateVoicePack?.count !== manifest.turns.length) {
+      setEpisodeError('Turn on episode voices and import audio for all lines before recording. Browser rehearsal voices are not included in exports.')
+      return
+    }
+    episodeStarting.current = true
+    setEpisodeError('')
+    playback.pause()
+    try {
+      const bus = await episodeBus.unlock()
+      if (await recording.startRecording(bus.output.stream.getAudioTracks()[0])) playback.restart()
+      else setEpisodeError('This browser could not start an episode recording.')
+    } catch {
+      setEpisodeError('This browser could not start the local episode audio.')
+    } finally { episodeStarting.current = false }
+  }
 
   const [showPreview, setShowPreview] = useState(false)
   const handleListen = useCallback(() => {
@@ -221,7 +258,7 @@ export default function Studio() {
                 {manifest.subtitle}
               </div>
               <div className="text-[9px] text-studio-muted/60">
-                {manifest.turns.length} turns{scene === 'episode-pilot' ? ` · ${voiceMode === 'private-local' ? 'LOCAL CLONE' : voiceMode === 'browser-fallback' ? 'BROWSER FALLBACK' : 'VOICE OFF'}` : ''}
+                {manifest.turns.length} turns{scene === 'episode-pilot' ? ` · ${voiceMode === 'private-local' ? 'LOCAL VOICE' : voiceMode === 'browser-fallback' ? 'BROWSER FALLBACK' : 'VOICE OFF'}` : ''}
               </div>
             </div>
           )}
@@ -383,15 +420,17 @@ export default function Studio() {
               </div>
             </div>
 
+            {episodeError && <p role="alert" className="p-2 text-sm text-red-300">{episodeError}</p>}
+
             {/* Controls */}
             <Controls
               isPlaying={playback.isPlaying}
               takeState={recording.takeState}
-              onPlay={playback.play}
+              onPlay={() => { void startEpisodePlayback(false) }}
               onPause={playback.pause}
-              onRestart={playback.restart}
-              onRecord={recording.startRecording}
-              onStopRecording={recording.stopRecording}
+              onRestart={() => { void startEpisodePlayback(true) }}
+              onRecord={() => { void handleRecord() }}
+              onStopRecording={() => { if (scene === 'episode-pilot') playback.pause(); recording.stopRecording() }}
               onListen={handleListen}
               onDownload={handleDownload}
               onKeep={recording.keepTake}
