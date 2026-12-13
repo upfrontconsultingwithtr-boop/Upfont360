@@ -100,6 +100,13 @@ body {
 .hub-page::before { position: fixed; z-index: -1; inset: 0; pointer-events: none; content: ''; background: linear-gradient(90deg, transparent 0, rgba(105,224,220,.04) 50%, transparent 100%); opacity: .6; }
 .hub-page::after { position: fixed; z-index: -1; inset: 0; pointer-events: none; content: ''; background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(255,255,255,.012) 4px); mix-blend-mode: screen; opacity: .45; }
 .hub-nav { box-shadow: 0 10px 34px rgba(0,0,0,.25), inset 0 -1px 0 rgba(105,224,220,.06); }
+.hub-telemetry { display: flex; align-items: center; gap: 1rem; min-height: 31px; padding: 0 clamp(1rem, 4vw, 3.5rem); border-bottom: 1px solid rgba(255,255,255,.055); background: rgba(9,13,22,.7); color: #778292; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .56rem; letter-spacing: .1em; overflow-x: auto; white-space: nowrap; }
+.hub-telemetry > span { display: inline-flex; align-items: center; gap: .35rem; }
+.hub-telemetry strong { color: #d8dee8; font-weight: 700; }
+.telemetry-live { color: #69e0dc; }
+.telemetry-live i { width: .38rem; height: .38rem; border-radius: 50%; background: #69e0dc; box-shadow: 0 0 9px #69e0dc; animation: hub-pulse 1.7s ease-in-out infinite; }
+.telemetry-sync { margin-left: auto; color: #8994a2; }
+.telemetry-sync b { color: #79d095; font-weight: 800; }
 .hub-brand-mark { animation: hub-pulse 2.8s ease-in-out infinite; }
 .hub-hero > div:first-child { animation: hub-float 7s ease-in-out infinite; }
 .hub-orbit { animation: hub-float 8s ease-in-out -2s infinite; }
