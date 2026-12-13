@@ -59,8 +59,9 @@ function HomePage() {
           <p className="hub-host-note">STEADY COURSE. STRONG SYSTEMS. <span>Always Tiff &amp; Reco.</span></p>
         </div>
         <figure className="hub-host-portrait">
-          <div className="hub-host-image-wrap">
-            <img src="/tiff-reco-v5.png" alt="Tiff and Reco smiling together in their signature teal-and-gold studio style" fetchPriority="high" />
+          <div className="hub-host-image-wrap" role="img" aria-label="Tiff and Reco together in their signature dark jackets and teal studio look">
+            <span className="hub-host-tile hub-host-reco" aria-hidden="true"><span className="hub-host-name">RECO</span></span>
+            <span className="hub-host-tile hub-host-tiff" aria-hidden="true"><span className="hub-host-name">TIFF</span></span>
             <span className="hub-host-image-label">THE PEOPLE BEHIND THE PERSPECTIVES</span>
           </div>
           <figcaption>
