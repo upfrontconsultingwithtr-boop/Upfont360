@@ -32,7 +32,7 @@ export function episodePreflight(input:{
   if(input.pendingCamera)return state('Camera request open','Finish or close the browser permission request.','pending')
   if(input.capture===null||input.stage==='loading')return state('Checking the stage','The studio is loading the recording canvas.','pending')
   if(live&&input.microphone===false)return state('Microphone unavailable','Choose an all-AI cast or use a browser with microphone support.','attention')
-  if(needed&&loaded<needed)return state('Add local voices',`${needed-loaded} AI ${needed-loaded===1?'line needs':'lines need'} a matching local audio file. Rehearsal voices are not exported.`,'attention','import')
+  if(needed&&loaded<needed)return state('Add local voices',`Choose the complete local audio pack; ${needed-loaded} AI ${needed-loaded===1?'line still needs':'lines still need'} matching cues. Rehearsal voices are not exported.`,'attention','import')
   if(needed&&!input.voiceOn)return state('Local voices are off','Turn them on to include the loaded voices in this take.','attention','enable')
   if(live)return state('Ready for mic check','Microphone permission is requested only when you press Record.','ready')
   return state('Ready to record','The stage and local audio are ready. Nothing starts until you press Record.','ready')

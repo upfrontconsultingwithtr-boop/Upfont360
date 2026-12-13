@@ -33,7 +33,7 @@ try {
   await preflight.getByText('0/2 local voice cues',{exact:true}).waitFor()
   const [chooser]=await Promise.all([
     page.waitForEvent('filechooser'),
-    preflight.getByRole('button',{name:'Load missing audio'}).click(),
+    preflight.getByRole('button',{name:'Import full voice pack'}).click(),
   ])
   await chooser.setFiles(files)
   await preflight.getByText('Ready to record',{exact:true}).waitFor()

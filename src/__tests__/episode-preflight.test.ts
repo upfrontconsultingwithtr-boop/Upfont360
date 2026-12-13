@@ -5,7 +5,7 @@ const ready={stage:'ready' as const,capture:true,pendingCamera:false,preparing:f
 
 test('shows missing local cues, then offers the voice enable action',()=>{
   expect(episodePreflight(ready).label).toBe('Ready to record')
-  expect(episodePreflight({...ready,loaded:1})).toMatchObject({label:'Add local voices',action:'import',audio:'1/2 local voice cues'})
+  expect(episodePreflight({...ready,loaded:1})).toMatchObject({label:'Add local voices',detail:expect.stringContaining('complete local audio pack'),action:'import',audio:'1/2 local voice cues'})
   expect(episodePreflight({...ready,voiceOn:false})).toMatchObject({label:'Local voices are off',action:'enable'})
 })
 

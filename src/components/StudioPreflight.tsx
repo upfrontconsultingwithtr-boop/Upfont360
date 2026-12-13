@@ -13,7 +13,7 @@ export default function StudioPreflight({result,onAction}:{result:PreflightResul
     </div>
     <span className="studio-preflight-audio">{result.audio}</span>
     {result.action!=='none'&&<button className="studio-preflight-action" type="button" onClick={onAction}>
-      {result.action==='import'?'Load missing audio':'Enable local voices'}
+      {result.action==='import'?'Import full voice pack':'Enable local voices'}
     </button>}
   </section>
 }

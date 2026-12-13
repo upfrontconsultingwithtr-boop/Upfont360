@@ -1,6 +1,6 @@
 # Studio readiness
 
-The AI Episode Pilot now has a compact readiness panel for the stage, browser recording support, local audio cues, microphone support, and the current take. Its action opens the existing local audio chooser or re-enables local voices. It never requests camera or microphone permission, starts a take, uploads files, or publishes.
+The AI Episode Pilot now has a compact readiness panel for the stage, browser recording support, local audio cues, microphone support, and the current take. Its action opens the local audio chooser for the complete voice pack or re-enables loaded voices. It never requests camera or microphone permission, starts a take, uploads files, or publishes. Importing a partial selection replaces the voice pack currently loaded for that dialogue, so reselect the complete pack when filling missing cues.
 
 A live cast reports that the microphone still needs a manual check. Scripted AI voice cues are counted for the selected cast: live lines do not need imported audio. The panel keeps the existing Record button as the only way to start a take.
 
