@@ -1,3 +1,5 @@
+import type { DirectorDraft } from './episode-pilot-scene'
+
 export const EDITORIAL_PRINCIPLES = [
   { title: 'Fact, interpretation, allegation', detail: 'Label what is verified, what is analysis, and what is still unproven.' },
   { title: 'Source before certainty', detail: 'No consequential claim enters a finished script without a source packet and date.' },
@@ -33,4 +35,22 @@ export const SEGMENT_BLUEPRINTS: Record<string, { angle: string; tension: string
 
 export function getSegmentBlueprint(topicId: string) {
   return SEGMENT_BLUEPRINTS[topicId] ?? SEGMENT_BLUEPRINTS['keeping-it-real']
+}
+
+/** A safe, source-gated starting script. It supplies structure, never invented facts. */
+export function makeTopicDraft(topicId: string): DirectorDraft {
+  const lane = topicId.replace(/-/g, ' ')
+  const brief = getSegmentBlueprint(topicId)
+  return {
+    version: 1,
+    title: `Upfront 360° · ${brief.angle}`,
+    lines: [
+      { speaker: 'tiff', text: `Tonight we are asking the real question behind ${lane}.`, shot: 'wide', emotion: 'warm', intent: 'open' },
+      { speaker: 'reco', text: 'Before we take a side, what do we actually know—and what is still missing?', shot: 'closeup-reco', emotion: 'thoughtful', intent: 'question' },
+      { speaker: 'tiff', text: 'Here is the strongest evidence we found, and here is the part that needs more work.', shot: 'closeup-tiff', emotion: 'thoughtful', intent: 'reflect' },
+      { speaker: 'reco', text: `The counterpoint matters: ${brief.tension}`, shot: 'closeup-reco', emotion: 'concerned', intent: 'debate' },
+      { speaker: 'tiff', text: 'What would change our minds, and what should the audience verify for themselves?', shot: 'wide', emotion: 'warm', intent: 'react' },
+      { speaker: 'reco', text: 'That is the conversation: honest about the stakes, honest about the uncertainty, and still open to learning.', shot: 'wide', emotion: 'warm', intent: 'close' },
+    ],
+  }
 }
