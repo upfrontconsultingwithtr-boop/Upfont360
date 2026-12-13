@@ -48,4 +48,15 @@ export const EDITORIAL_PILOTS:Record<string,DirectorDraft>={
   ['tiff','close','warm','Good help should leave somebody with more choices, not fewer. If you can name the condition at the start, you give them a real chance to say yes or no.'],
  ])},
 
+ handoff:{version:1,title:'Keeping It Real · Who calls the customer back?',lines:lines([
+  ['tiff','open','warm','Here’s a made-up job. A customer called Monday, got a quote Tuesday, and by Friday she still didn’t know if anybody was coming. Everybody on the team did their part. So why is she the one chasing it?'],
+  ['reco','react','thoughtful','Because nobody told her what happens next. Say I’m on the other end of that phone. I don’t want four people telling me they forwarded my message. I want one person to tell me when I’ll hear back.'],
+  ['tiff','debate','neutral','Right, but I don’t want that one person to be you every time. Put a name and a deadline on the handoff. If that person can’t take it, the job needs a backup. Otherwise we built a phone tree for the owner.'],
+  ['reco','question','thoughtful','What happens when the backup doesn’t know the answer either?'],
+  ['tiff','react','warm','They can still call. “We don’t have your time yet. I’ll check with dispatch and call you by three.” Now keep that promise even if dispatch still hasn’t answered.'],
+  ['reco','reflect','warm','That call buys you trust. Saying “it’s with dispatch” and disappearing does the opposite. The customer never agreed to manage your handoff for you.'],
+  ['tiff','question','thoughtful','Pull three open jobs right now. On each one, can you name the person making the next call and the time it’s due? No new software. Just answer the question.'],
+  ['reco','close','warm','And if the answer is always “me,” you found where to start. Give the next call to somebody who can actually make it, and give them the information they’ll need when the customer picks up.'],
+ ])},
+
 }
