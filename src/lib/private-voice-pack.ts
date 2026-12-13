@@ -65,11 +65,12 @@ export function mapPrivateVoiceFiles(
     const turnNumber = String(index + 1).padStart(2, '0')
     const candidates = [
       stem(turn.id),
+      `episode-pilot-${turnNumber}`,
       `${turn.speaker}-${turnNumber}`,
       `${turn.speaker}-${index + 1}`,
       `${turn.speaker}-turn-${turnNumber}`,
     ]
-    const match = stems.find(item => candidates.includes(item.stem))
+    const match = candidates.map(candidate => stems.find(item => item.stem === candidate)).find(Boolean)
     if (match) urls[turn.id] = URL.createObjectURL(match.file)
   })
 
