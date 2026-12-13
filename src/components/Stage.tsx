@@ -1,4 +1,6 @@
 'use client'
+import {drawCinematicPackage} from '@/lib/cinematic-canvas'
+import type {CinematicFrame} from '@/lib/cinematic-package'
 import { APPROVED_HOST_FRAMES } from '@/lib/approved-host-frames'
 import { useRef, useEffect, useState, type RefObject } from 'react'
 import { CameraShot } from '@/lib/types'
@@ -20,6 +22,7 @@ interface StageProps {
   canvasRef?: RefObject<HTMLCanvasElement>
   avatarSpeech?: { host: 'tiff' | 'reco'; signal: VoiceLipSyncState }
   soloHost?: 'tiff' | 'reco'
+  cinematic?: CinematicFrame
 }
 
 function drawCitySkylightWindows(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -683,7 +686,7 @@ function drawBroadcastCaption(ctx:CanvasRenderingContext2D, frame:DirectorFrame|
 }
 
 export default function Stage({
-  frame,camera,isRecording=false,liveFeeds,broadcast=false,showCaptions=false,suspended=false,avatarSpeech,soloHost,onCapturedFrame,canvasRef:forwardedCanvasRef,
+  frame,camera,isRecording=false,liveFeeds,broadcast=false,showCaptions=false,suspended=false,avatarSpeech,soloHost,cinematic,onCapturedFrame,canvasRef:forwardedCanvasRef,
 }: StageProps) {
   const width=960
   const height=540
@@ -691,9 +694,9 @@ export default function Stage({
   const canvasRef=forwardedCanvasRef??internalCanvasRef
   const portraitImageRef=useRef<HTMLImageElement|null>(null)
   const [assetState,setAssetState]=useState<'loading'|'ready'|'failed'>('loading')
-  const current=useRef({frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost})
+  const current=useRef({frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost,cinematic})
 
-  useEffect(() => { current.current={frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost} })
+  useEffect(() => { current.current={frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost,cinematic} })
   useEffect(() => {
     const image=new Image()
     image.onload=()=>{portraitImageRef.current=image;setAssetState('ready')}
@@ -722,9 +725,9 @@ export default function Stage({
     const loop=(time:number)=>{
       frameId=requestAnimationFrame(loop)
       if (time-last<31 && last) return
-      const factor=Math.min(1,1-Math.exp(-(time-last)/120))
-      last=time
       const data=current.current
+      const factor=data.cinematic?.look.camera==='cut'?1:Math.min(1,1-Math.exp(-(time-last)/120))
+      last=time
       const phase=time/1000
       const portrait=portraitImageRef.current
       if (lastPortrait!==portrait || lastSoloHost!==data.soloHost) {
@@ -746,7 +749,9 @@ export default function Stage({
       const pushIn=close&&!fullInset
       lastX+=(pushIn?(isTiff?width*0.185:-width*0.185)-lastX:-lastX)*factor
       lastY+=((pushIn?height*0.132:0)-lastY)*factor
-      lastScale+=((pushIn?1.86:1)-lastScale)*factor
+      const dolly=data.cinematic?.phase==='program'&&data.cinematic.look.camera==='dolly'&&!cameras
+        ?Math.min(1,Math.max(0,(data.cinematic.elapsed-2500)/4200))*(pushIn?.085:.034):0
+      lastScale+=((pushIn?1.86:1)+dolly-lastScale)*factor
       ctx.setTransform(1,0,0,1,0,0)
       ctx.fillStyle='#080e18'
       ctx.fillRect(0,0,width,height)
@@ -756,7 +761,8 @@ export default function Stage({
       ctx.translate(-width/2+lastX,-height/2+lastY)
       ctx.drawImage(set,0,0)
       const animated=!!(portrait && data.avatarSpeech && drawAvatarMouth(ctx,portrait,data.avatarSpeech,width,height))
-      if(data.avatarSpeech)canvas.dataset.avatarMotion=animated?'active':'rest'
+      if(data.avatarSpeech){if(canvas.dataset.avatarMotion!==(animated?'active':'rest'))canvas.dataset.avatarMotion=animated?'active':'rest'}
+      else if(canvas.dataset.avatarMotion)delete canvas.dataset.avatarMotion
       ctx.restore()
       if (cameras) {
         if (fullInset) drawCameraInset(ctx,fullInset,224,74,512,326,feeds?.shared?'TIFF & RECO':isTiff?'TIFF':'RECO')
@@ -766,7 +772,11 @@ export default function Stage({
         }
       }
       drawTallyLight(ctx,width,height,data.isRecording,phase)
-      if(data.showCaptions) drawBroadcastCaption(ctx,data.frame)
+      if(data.cinematic){
+        if(canvas.dataset.cinematicPhase!==data.cinematic.phase)canvas.dataset.cinematicPhase=data.cinematic.phase
+        drawCinematicPackage(ctx,data.cinematic,width,height)
+      }else if(canvas.dataset.cinematicPhase)delete canvas.dataset.cinematicPhase
+      if(data.showCaptions && data.cinematic?.phase!=='opening' && data.cinematic?.phase!=='closing') drawBroadcastCaption(ctx,data.frame)
       if(data.isRecording)onCapturedFrame?.()
     }
     frameId=requestAnimationFrame(loop)
