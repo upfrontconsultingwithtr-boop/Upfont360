@@ -61,10 +61,19 @@ export default function Studio() {
   const manifest = useMemo(() => scene === 'episode-pilot' && privateVoicePack
     ? fitEpisodeToAudio(sourceManifest, privateVoicePack.durations) : sourceManifest,
   [scene, sourceManifest, privateVoicePack])
-  const playback = usePlayback(manifest)
   const stageCanvasRef = useRef<HTMLCanvasElement>(null)
   const recording = useRecording(stageCanvasRef)
+  const [showPreview, setShowPreview] = useState(false)
+  const episodeCaptureActive = useRef(false)
   const episodeBus = useEpisodeAudioBus()
+  const finishEpisode = useCallback(() => {
+    if (!episodeCaptureActive.current) return
+    episodeCaptureActive.current = false
+    recording.stopRecording()
+    episodeBus.stopEpisodeTrack()
+    setShowPreview(true)
+  }, [recording.stopRecording, episodeBus.stopEpisodeTrack])
+  const playback = usePlayback(manifest, finishEpisode)
   const episodeStarting = useRef(false)
   const [episodeError, setEpisodeError] = useState('')
   const stageContainerRef = useRef<HTMLDivElement>(null)
@@ -146,7 +155,7 @@ export default function Studio() {
   const isRecording = recording.takeState === 'recording'
   const sessionStatus = isRecording ? 'RECORDING' : playback.isPlaying ? 'PLAYBACK' : 'IDLE'
   useEpisodeVoice({
-    enabled: scene === 'episode-pilot' && voiceEnabled,
+    enabled: scene === 'episode-pilot' && voiceEnabled && !isRecording,
     isPlaying: playback.isPlaying,
     turnIndex: playback.currentTurnIndex,
     turnId: currentTurn?.id,
@@ -194,14 +203,26 @@ export default function Studio() {
     playback.pause()
     try {
       const bus = await episodeBus.unlock()
-      if (await recording.startRecording(bus.output.stream.getAudioTracks()[0])) playback.restart()
+      const startMix = await episodeBus.prepareEpisodeTrack(manifest.turns.map(turn => ({
+        url: privateVoicePack.files[turn.id],
+        startTime: turn.startTime,
+        endTime: turn.startTime + turn.duration,
+      })), manifest.totalDuration)
+      if (await recording.startRecording(bus.output.stream.getAudioTracks()[0])) {
+        episodeCaptureActive.current = true
+        setShowPreview(false)
+        startMix()
+        playback.restart()
+      }
       else setEpisodeError('This browser could not start an episode recording.')
     } catch {
-      setEpisodeError('This browser could not start the local episode audio.')
+      episodeCaptureActive.current = false
+      recording.stopRecording()
+      episodeBus.stopEpisodeTrack()
+      setEpisodeError('The local episode audio could not start. Make sure all files play and the pilot is under five minutes.')
     } finally { episodeStarting.current = false }
   }
 
-  const [showPreview, setShowPreview] = useState(false)
   const handleListen = useCallback(() => {
     if (recording.audioUrl) setShowPreview(true)
   }, [recording.audioUrl])
@@ -463,11 +484,19 @@ export default function Studio() {
             <Controls
               isPlaying={playback.isPlaying}
               takeState={recording.takeState}
+              transportLocked={scene === 'episode-pilot' && isRecording}
               onPlay={() => { void startEpisodePlayback(false) }}
               onPause={playback.pause}
               onRestart={() => { void startEpisodePlayback(true) }}
               onRecord={() => { void handleRecord() }}
-              onStopRecording={() => { if (scene === 'episode-pilot') playback.pause(); recording.stopRecording() }}
+              onStopRecording={() => {
+                if (scene === 'episode-pilot') {
+                  episodeCaptureActive.current = false
+                  playback.pause()
+                  episodeBus.stopEpisodeTrack()
+                }
+                recording.stopRecording()
+              }}
               onListen={handleListen}
               onDownload={handleDownload}
               onKeep={recording.keepTake}
@@ -482,6 +511,7 @@ export default function Studio() {
               manifest={manifest}
               currentTime={playback.currentTime}
               currentTurnIndex={playback.currentTurnIndex}
+              seekDisabled={scene === 'episode-pilot' && isRecording}
               onSeek={playback.seek}
               compact={isMobile}
             />
