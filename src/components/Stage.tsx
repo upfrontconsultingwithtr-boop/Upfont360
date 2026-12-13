@@ -25,6 +25,7 @@ interface StageProps {
   soloHost?: 'tiff' | 'reco'
   cinematic?: CinematicFrame
   naturalPerformance?: boolean
+  onAssetState?: (state:'loading'|'ready'|'failed')=>void
 }
 
 function drawCitySkylightWindows(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -744,7 +745,7 @@ function drawBroadcastCaption(ctx:CanvasRenderingContext2D, frame:DirectorFrame|
 }
 
 export default function Stage({
-  frame,camera,isRecording=false,liveFeeds,broadcast=false,showCaptions=false,suspended=false,avatarSpeech,soloHost,cinematic,naturalPerformance=false,onCapturedFrame,canvasRef:forwardedCanvasRef,
+  frame,camera,isRecording=false,liveFeeds,broadcast=false,showCaptions=false,suspended=false,avatarSpeech,soloHost,cinematic,naturalPerformance=false,onAssetState,onCapturedFrame,canvasRef:forwardedCanvasRef,
 }: StageProps) {
   const width=960
   const height=540
@@ -752,6 +753,7 @@ export default function Stage({
   const canvasRef=forwardedCanvasRef??internalCanvasRef
   const portraitImageRef=useRef<HTMLImageElement|null>(null)
   const [assetState,setAssetState]=useState<'loading'|'ready'|'failed'>('loading')
+  useEffect(()=>{onAssetState?.(assetState)},[assetState,onAssetState])
   const current=useRef({frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost,cinematic,naturalPerformance})
 
   useEffect(() => { current.current={frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost,cinematic,naturalPerformance} })

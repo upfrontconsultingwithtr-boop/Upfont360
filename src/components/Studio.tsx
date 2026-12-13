@@ -26,6 +26,8 @@ import Timeline from './Timeline'
 import Teleprompter from './Teleprompter'
 import DirectorPanel from './DirectorPanel'
 import Controls from './Controls'
+import StudioPreflight from './StudioPreflight'
+import {episodePreflight} from '@/lib/episode-preflight'
 
 function formatTimecode(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000)
@@ -112,6 +114,13 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     return withCinematicHandles(withLiveCountIn(fitEpisodeToAudio(sourceManifest,measured),castMode),cinematicLook)
   },[scene,sourceManifest,privateVoicePack,castMode,cinematicLook])
   const stageCanvasRef = useRef<HTMLCanvasElement>(null)
+  const [stageStatus,setStageStatus] = useState<'loading'|'ready'|'failed'>('loading')
+  const [captureSupport,setCaptureSupport] = useState<boolean|null>(null)
+  const [microphoneSupport,setMicrophoneSupport] = useState<boolean|null>(null)
+  useEffect(()=>{
+    setCaptureSupport(typeof MediaRecorder==='function'&&typeof HTMLCanvasElement.prototype.captureStream==='function')
+    setMicrophoneSupport(typeof navigator.mediaDevices?.getUserMedia==='function')
+  },[])
   const recording = useRecording(stageCanvasRef)
   const [showPreview, setShowPreview] = useState(false)
   const [takeTitle,setTakeTitle] = useState('')
@@ -247,6 +256,14 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
   voiceOffsetRef.current=currentTurn ? Math.max(0,playback.currentTime-currentTurn.startTime)/1000 : 0
   const currentVoiceOffset=useCallback(()=>voiceOffsetRef.current,[])
   const isRecording = recording.takeState === 'recording'
+  const requiredVoiceTurns=useMemo(()=>splitEpisodeCast(sourceManifest,castMode),[sourceManifest,castMode])
+  const takePreflight=episodePreflight({
+    stage:stageStatus,capture:captureSupport,pendingCamera:!!localCameras.pending,
+    preparing:startingEpisode||importingVoice||restoringVoice,recording:isRecording,
+    takeReady:recording.takeState==='recorded',needed:requiredVoiceTurns.recorded.length,
+    loaded:requiredVoiceTurns.recorded.filter(turn=>!!privateVoicePack?.files[turn.id]).length,
+    live:requiredVoiceTurns.live.length,voiceOn:voiceEnabled,microphone:microphoneSupport,
+  })
   useEffect(() => {
     if (recording.recordingError && episodeCaptureActive.current) {
       episodeCaptureActive.current = false
@@ -567,7 +584,8 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
       </header>
 
       {scene === 'episode-pilot' && !directorOpen && !libraryOpen && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-studio-border px-3 py-2">
+        <div className="flex shrink-0 flex-col gap-2 border-b border-studio-border px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{manifest.title}</p>
             {draftNotice && <p role="status" className="mt-0.5 text-[11px] leading-snug text-studio-muted">{draftNotice}</p>}
@@ -587,6 +605,11 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
             onClick={downloadCaptions}
             title="Download editable captions for the recorded take"
             className="rounded-md border border-studio-border px-3 py-2 text-xs text-studio-text disabled:opacity-40">Download captions</button>
+          </div>
+          <StudioPreflight result={takePreflight} onAction={()=>{
+            if(takePreflight.action==="import")voiceInputRef.current?.click()
+            else if(takePreflight.action==="enable")setVoiceEnabled(true)
+          }}/>
         </div>
       )}
 
@@ -760,6 +783,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
                   liveFeeds={localCameras.feeds}
                   cinematic={cinematic}
                   naturalPerformance={!!cinematic?.look.naturalMotion}
+                  onAssetState={setStageStatus}
                   avatarSpeech={avatarSpeech}
                   suspended={directorOpen || libraryOpen}
                   onCapturedFrame={recording.requestVideoFrame}
