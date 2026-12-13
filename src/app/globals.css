@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  padding: 0;
+  background:
+    radial-gradient(circle at 50% -20%, rgba(45, 118, 128, 0.22), transparent 42%),
+    radial-gradient(circle at 100% 100%, rgba(179, 123, 48, 0.08), transparent 34%),
+    #070910;
+  color: #e8e8f0;
+  overflow: hidden;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+}
+
+@keyframes tally-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+@keyframes vu-bounce {
+  0% { transform: scaleY(1); }
+  50% { transform: scaleY(0.95); }
+  100% { transform: scaleY(1); }
+}
+
+@keyframes booth-glow {
+  0%, 100% { box-shadow: 0 0 20px rgba(212, 168, 83, 0.05); }
+  50% { box-shadow: 0 0 30px rgba(212, 168, 83, 0.1); }
+}
+
+.tally-recording {
+  animation: tally-pulse 1s ease-in-out infinite;
+}
+
+.booth-viewport {
+  animation: booth-glow 4s ease-in-out infinite;
+}
+
+.timecode {
+  font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', 'Consolas', monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+}
+
+.transport-btn {
+  @apply flex items-center justify-center rounded-md transition-all duration-150;
+  @apply border border-white/10 hover:border-white/20;
+  @apply active:scale-95;
+}
+
+.panel-glass {
+  background: linear-gradient(145deg, rgba(20, 30, 45, 0.92), rgba(10, 13, 24, 0.98));
+  border-color: rgba(105, 224, 220, 0.16);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+
+/* The stage is the product. Never let desktop utility rails crush it on a
+   narrow viewport (including tablets reporting a desktop user agent). */
+@media (max-width: 1100px) {
+  .studio-shell .studio-script-panel,
+  .studio-shell .studio-director-panel {
+    display: none !important;
+  }
+
+  .studio-shell .studio-main-stage {
+    width: 100%;
+    min-width: 0;
+    padding: 0.5rem;
+  }
+
+  .studio-shell .booth-viewport {
+    min-height: min(66dvh, 620px);
+  }
+}
+
+@media (max-width: 640px) {
+  .studio-shell .studio-main-stage {
+    padding: 0.35rem;
+    gap: 0.35rem;
+  }
+
+  .studio-shell .booth-viewport {
+    min-height: 54dvh;
+    border-radius: 0.75rem;
+  }
+}
