@@ -8,6 +8,7 @@ export interface TakeMeta {
   type: string
   source: 'studio' | 'import'
   edition?: 'ai-episode'
+  guest?: { id:string; episodePermission:true }
   captions?: string
   range?: TakeRange
 }
