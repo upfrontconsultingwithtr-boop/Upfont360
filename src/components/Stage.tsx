@@ -596,23 +596,45 @@ function drawAvatarMouth(ctx:CanvasRenderingContext2D, img:HTMLImageElement, spe
   const x=w*(host==='tiff'?.315:.685)+(host==='tiff'?.569-.5:.521-.5)*cardW
   const y=h*.105+(host==='tiff'?.147:.128)*cardH
   const rounded=signal.viseme==='oh'||signal.viseme==='oo'||signal.viseme==='wq'
-  const closed=signal.viseme==='mbp'||signal.viseme==='fv'
+  const closed=signal.viseme==='mbp'
+  const teeth=signal.viseme==='ee'||signal.viseme==='fv'||signal.viseme==='stk'||signal.viseme==='ch'
   const weight=Math.max(0,Math.min(1,signal.weight))
-  const a=(host==='tiff'?10.5:12)*(rounded?.67:1)
-  const b=closed?.85:1+Math.min(1,weight*1.2)*4.2
+  const a=(host==='tiff'?10.5:12)*(rounded?.68:signal.viseme==='ee'?1.16:1)
+  const opening=closed?.8:signal.viseme==='fv'?1.8:1.2+Math.min(1,weight*1.2)*(rounded?3.2:4.8)
+  const upperLip=host==='tiff'?'#9c5555':'#6f3d32'
   ctx.save()
-  ctx.globalAlpha=.38+weight*.55
+  ctx.globalAlpha=.5+weight*.48
   ctx.beginPath()
   ctx.moveTo(x-a,y)
-  ctx.quadraticCurveTo(x,y-b,x+a,y-.3)
-  ctx.quadraticCurveTo(x,y+b*1.45,x-a,y)
+  ctx.bezierCurveTo(x-a*.68,y-opening,x-a*.28,y-opening*.82,x,y-opening*.74)
+  ctx.bezierCurveTo(x+a*.3,y-opening*.86,x+a*.67,y-opening,x+a,y-.1)
+  ctx.bezierCurveTo(x+a*.74,y+opening*.92,x+a*.34,y+opening*1.6,x,y+opening*1.45)
+  ctx.bezierCurveTo(x-a*.36,y+opening*1.55,x-a*.75,y+opening*.86,x-a,y)
   ctx.closePath()
   ctx.fillStyle=host==='tiff'?'#421f21':'#261310'
   ctx.fill()
-  if(!closed&&signal.viseme==='ee'){
+  ctx.strokeStyle=upperLip
+  ctx.lineWidth=1.1
+  ctx.stroke()
+  if(teeth&&opening>1.8){
     ctx.beginPath()
-    ctx.ellipse(x,y-.25,a*.64,.62,0,0,2*Math.PI)
+    ctx.moveTo(x-a*.55,y-opening*.22)
+    ctx.quadraticCurveTo(x,y-opening*.56,x+a*.55,y-opening*.2)
+    ctx.lineTo(x+a*.47,y+opening*.28)
+    ctx.quadraticCurveTo(x,y+opening*.55,x-a*.47,y+opening*.28)
+    ctx.closePath()
     ctx.fillStyle='#f5dbb7'
+    ctx.fill()
+    ctx.beginPath()
+    ctx.moveTo(x-a*.43,y+opening*.31)
+    ctx.quadraticCurveTo(x,y+opening*.52,x+a*.43,y+opening*.31)
+    ctx.strokeStyle=upperLip
+    ctx.lineWidth=.8
+    ctx.stroke()
+  } else if(rounded&&!closed){
+    ctx.beginPath()
+    ctx.ellipse(x,y+opening*.13,a*.34,opening*.44,0,0,Math.PI*2)
+    ctx.fillStyle='#12090b'
     ctx.fill()
   }
   ctx.restore()
