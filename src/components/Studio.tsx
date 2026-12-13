@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback, type ChangeEvent, type InputHTMLAttributes } from 'react'
 import { createDemoScene } from '@/lib/demo-scene'
 import { createLikenessTestScene } from '@/lib/likeness-test-scene'
-import { createEpisodePilotScene } from '@/lib/episode-pilot-scene'
+import { createEpisodePilotScene, DIRECTOR_STORAGE_KEY, makePilotDraft, readDirectorDraft, sameDirectorDialogue, type DirectorDraft } from '@/lib/episode-pilot-scene'
 import { usePlayback } from '@/hooks/usePlayback'
 import { useRecording } from '@/hooks/useRecording'
 import { useEpisodeAudioBus } from '@/hooks/useEpisodeAudioBus'
@@ -11,6 +11,7 @@ import { fitEpisodeToAudio } from '@/lib/episode-audio-timing'
 import { mapPrivateVoiceFiles, measurePrivateVoicePack, revokePrivateVoicePack, PrivateVoicePack } from '@/lib/private-voice-pack'
 import { DirectorFrame } from '@/lib/performance-director'
 import Stage from './Stage'
+import EpisodeDirector from './EpisodeDirector'
 import Timeline from './Timeline'
 import Teleprompter from './Teleprompter'
 import DirectorPanel from './DirectorPanel'
@@ -44,9 +45,20 @@ function useBreakpoint() {
 export default function Studio() {
   const [scene, setScene] = useState<'demo' | 'likeness-test' | 'episode-pilot'>('demo')
   const [sceneReady, setSceneReady] = useState(false)
+  const [directorDraft, setDirectorDraft] = useState(makePilotDraft)
+  const [directorOpen, setDirectorOpen] = useState(false)
+  const [draftNotice, setDraftNotice] = useState('')
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('scene')
     setScene(requested === 'likeness-test' || requested === 'episode-pilot' ? requested : 'demo')
+    if (requested === 'episode-pilot') {
+      try {
+        const raw = localStorage.getItem(DIRECTOR_STORAGE_KEY)
+        if (raw) setDirectorDraft(readDirectorDraft(JSON.parse(raw)))
+      } catch {
+        setDraftNotice('The saved draft could not be opened. The sample episode is loaded.')
+      }
+    }
     setSceneReady(true)
   }, [])
   const [privateVoicePack, setPrivateVoicePack] = useState<(PrivateVoicePack & { durations: Record<string, number> }) | null>(null)
@@ -57,7 +69,7 @@ export default function Studio() {
     mounted.current = true
     return () => { mounted.current = false }
   }, [])
-  const sourceManifest = useMemo(() => scene === 'likeness-test' ? createLikenessTestScene() : scene === 'episode-pilot' ? createEpisodePilotScene() : createDemoScene(), [scene])
+  const sourceManifest = useMemo(() => scene === 'likeness-test' ? createLikenessTestScene() : scene === 'episode-pilot' ? createEpisodePilotScene(directorDraft) : createDemoScene(), [scene, directorDraft])
   const manifest = useMemo(() => scene === 'episode-pilot' && privateVoicePack
     ? fitEpisodeToAudio(sourceManifest, privateVoicePack.durations) : sourceManifest,
   [scene, sourceManifest, privateVoicePack])
@@ -223,6 +235,26 @@ export default function Studio() {
     } finally { episodeStarting.current = false }
   }
 
+  const applyDirectorDraft = (draft: DirectorDraft) => {
+    if (recording.takeState === 'recording' || importingVoiceRef.current || episodeStarting.current) return
+    playback.pause()
+    playback.seek(0)
+    setShowPreview(false)
+    setEpisodeError('')
+    const changed = !sameDirectorDialogue(directorDraft, draft)
+    if (changed) setPrivateVoicePack(null)
+    setDirectorDraft(draft)
+    setDirectorOpen(false)
+    setMobilePanel('stage')
+    const message = changed ? 'Episode applied. Import fresh voice files for the updated dialogue before recording.' : 'Episode applied to the stage.'
+    try {
+      localStorage.setItem(DIRECTOR_STORAGE_KEY, JSON.stringify(draft))
+      setDraftNotice(message + ' Draft saved in this browser.')
+    } catch {
+      setDraftNotice(message + ' Browser storage is unavailable; use Save draft file to keep a copy.')
+    }
+  }
+
   const handleListen = useCallback(() => {
     if (recording.audioUrl) setShowPreview(true)
   }, [recording.audioUrl])
@@ -333,8 +365,29 @@ export default function Studio() {
         </div>
       </header>
 
+      {scene === 'episode-pilot' && !directorOpen && (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-studio-border px-3 py-2">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{manifest.title}</p>
+            {draftNotice && <p role="status" className="mt-0.5 text-[11px] leading-snug text-studio-muted">{draftNotice}</p>}
+          </div>
+          <button type="button"
+            disabled={isRecording || importingVoice}
+            className="rounded-md border border-studio-accent/40 bg-studio-accent/15 px-3 py-2 text-xs font-semibold text-studio-accent disabled:opacity-40"
+            onClick={() => {
+              if (episodeStarting.current || importingVoiceRef.current) return
+              playback.pause()
+              setDirectorOpen(true)
+            }}>Edit episode</button>
+        </div>
+      )}
+
+      {directorOpen && <div className="mx-auto flex w-full max-w-5xl flex-1 min-h-0 p-2 sm:p-3">
+        <EpisodeDirector initial={directorDraft} onApply={applyDirectorDraft} onClose={() => setDirectorOpen(false)} />
+      </div>}
+
       {/* Mobile panel tabs */}
-      {isMobile && (
+      {isMobile && !directorOpen && (
         <div className="flex border-b border-studio-border shrink-0 bg-[#0e0e16]">
           {(['stage', 'script', 'director'] as MobilePanel[]).map(panel => (
             <button
@@ -353,7 +406,7 @@ export default function Studio() {
       )}
 
       {/* Main content */}
-      <div className={`flex-1 flex min-h-0 ${isMobile ? 'flex-col' : ''}`}>
+      <div className={`${directorOpen ? 'hidden' : 'flex'} flex-1 min-h-0 ${isMobile ? 'flex-col' : ''}`}>
         {/* Left: Script — hidden on mobile unless selected, hidden on tablet */}
         {!isMobile && !isTablet && (
           <div className="studio-script-panel w-60 shrink-0 p-1.5 overflow-hidden flex flex-col">
