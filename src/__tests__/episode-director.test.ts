@@ -1,3 +1,5 @@
+import { fitEpisodeToAudio } from '../lib/episode-audio-timing'
+import { makeEpisodeSrt } from '../lib/episode-captions'
 import { createEpisodePilotScene, directorDialogue, makePilotDraft, readDirectorDraft, sameDirectorDialogue } from '../lib/episode-pilot-scene'
 
 test('builds the stage from the selected line order, camera and cast', () => {
@@ -28,4 +30,15 @@ test('camera and mood changes keep voice compatibility; text and order changes d
   draft.lines[0].text='Edited dialogue.'
   expect(sameDirectorDialogue(original,draft)).toBe(false)
   expect(sameDirectorDialogue(original,{...original,lines:[...original.lines].reverse()})).toBe(false)
+})
+
+test('exports measured, ordered speaker captions without voice data', () => {
+  const draft = makePilotDraft()
+  draft.lines = [draft.lines[0],{...draft.lines[1],speaker:'reco',text:'A second\nline.'}]
+  const base = createEpisodePilotScene(draft)
+  const fitted = fitEpisodeToAudio(base, {'episode-pilot-1': 920, 'episode-pilot-2': 1250})
+  const srt = makeEpisodeSrt(fitted)
+  expect(srt).toContain('1\n00:00:00,500 --> 00:00:01,420\nTiff:')
+  expect(srt).toContain('2\n00:00:01,940 --> 00:00:03,190\nReco: A second line.')
+  expect(srt).not.toContain('blob:')
 })

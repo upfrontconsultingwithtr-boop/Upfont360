@@ -19,3 +19,8 @@ creation, live remote direction, or postproduction trimming. It keeps all
 script data and voice files in the browser or on the user's machine. Browser
 storage is not encrypted by this feature; use a trusted device/profile and
 download a draft backup if it matters.
+
+After a full take completes, **Download captions** saves a separate SRT
+file for that take. The captions use the measured dialogue windows and
+speaker labels; they're line-level cues, not word-level transcription.
+A take stopped early does not offer a full-episode SRT.

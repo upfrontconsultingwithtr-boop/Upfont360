@@ -7,6 +7,7 @@ import { usePlayback } from '@/hooks/usePlayback'
 import { useRecording } from '@/hooks/useRecording'
 import { useEpisodeAudioBus } from '@/hooks/useEpisodeAudioBus'
 import { useEpisodeVoice } from '@/hooks/useEpisodeVoice'
+import { makeEpisodeSrt } from '@/lib/episode-captions'
 import { fitEpisodeToAudio } from '@/lib/episode-audio-timing'
 import { mapPrivateVoiceFiles, measurePrivateVoicePack, revokePrivateVoicePack, PrivateVoicePack } from '@/lib/private-voice-pack'
 import { DirectorFrame } from '@/lib/performance-director'
@@ -76,6 +77,7 @@ export default function Studio() {
   const stageCanvasRef = useRef<HTMLCanvasElement>(null)
   const recording = useRecording(stageCanvasRef)
   const [showPreview, setShowPreview] = useState(false)
+  const [takeCaptions, setTakeCaptions] = useState<{ title: string; srt: string } | null>(null)
   const episodeCaptureActive = useRef(false)
   const episodeBus = useEpisodeAudioBus()
   const finishEpisode = useCallback(() => {
@@ -222,6 +224,7 @@ export default function Studio() {
       })), manifest.totalDuration)
       if (await recording.startRecording(bus.output.stream.getAudioTracks()[0])) {
         episodeCaptureActive.current = true
+        setTakeCaptions({ title: manifest.title, srt: makeEpisodeSrt(manifest) })
         setShowPreview(false)
         startMix()
         playback.restart()
@@ -271,6 +274,19 @@ export default function Studio() {
     anchor.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }, [recording.audioBlob])
+
+  const downloadCaptions = () => {
+    if (!takeCaptions) return
+    const key = takeCaptions.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'upfront-360'
+    const url = URL.createObjectURL(new Blob([takeCaptions.srt], { type: 'application/x-subrip' }))
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `${key}.srt`
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 
   const isMobile = bp === 'mobile'
   const isTablet = bp === 'tablet'
@@ -379,6 +395,11 @@ export default function Studio() {
               playback.pause()
               setDirectorOpen(true)
             }}>Edit episode</button>
+          <button type="button"
+            disabled={!takeCaptions || !recording.audioBlob || isRecording}
+            onClick={downloadCaptions}
+            title="Download editable captions for the recorded take"
+            className="rounded-md border border-studio-border px-3 py-2 text-xs text-studio-text disabled:opacity-40">Download captions</button>
         </div>
       )}
 
@@ -545,6 +566,7 @@ export default function Studio() {
               onStopRecording={() => {
                 if (scene === 'episode-pilot') {
                   episodeCaptureActive.current = false
+                  setTakeCaptions(null)
                   playback.pause()
                   episodeBus.stopEpisodeTrack()
                 }
@@ -553,8 +575,8 @@ export default function Studio() {
               onListen={handleListen}
               onDownload={handleDownload}
               onKeep={recording.keepTake}
-              onRetake={() => { setShowPreview(false); recording.retake() }}
-              onDelete={() => { setShowPreview(false); recording.deleteTake() }}
+              onRetake={() => { setShowPreview(false); setTakeCaptions(null); recording.retake() }}
+              onDelete={() => { setShowPreview(false); setTakeCaptions(null); recording.deleteTake() }}
               audioLevels={recording.audioLevels}
               compact={isMobile}
             />
