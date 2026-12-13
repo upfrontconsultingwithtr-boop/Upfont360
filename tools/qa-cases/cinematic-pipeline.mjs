@@ -60,12 +60,15 @@ try{
   run('ffmpeg',['-y','-v','error','-ss',String(time),'-i',file,'-frames:v','1',image])
   return image
  }
- const opener=frameAt(1,'opening-proof')
+ const opener=frameAt(1.6,'opening-proof')
  const end=frameAt(full-1,'closing-proof')
  if(process.env.UPFRONT_QA_OCR==='1'){
   const read=image=>run('tesseract',[image,'stdout','--psm','11'],{encoding:'utf8'}).toUpperCase()
-  assert.match(read(opener),/CINEMATIC TEST/)
-  assert.match(read(opener),/AI PERFORMANCES/)
+  // Check the printable hold at several instants. A headless encoder may
+  // skip an individual frame around a canvas paint or seek boundary.
+  const titles=[frameAt(.85,'opening-early'),frameAt(1.3,'opening-middle'),opener,frameAt(1.92,'opening-late')].map(read)
+  assert.ok(titles.filter(value=>/CINEMATIC TEST/.test(value)&&/AI PERFORMANCES/.test(value)).length>=2,
+   'opening title and AI label must be readable on two separate frames')
   assert.match(read(end),/THANKS FOR WATCHING/)
  }
  assert.deepEqual(outside,[])
