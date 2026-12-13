@@ -5,6 +5,7 @@ import { createLikenessTestScene } from '@/lib/likeness-test-scene'
 import { createEpisodePilotScene } from '@/lib/episode-pilot-scene'
 import { usePlayback } from '@/hooks/usePlayback'
 import { useRecording } from '@/hooks/useRecording'
+import { useEpisodeVoice } from '@/hooks/useEpisodeVoice'
 import { DirectorFrame } from '@/lib/performance-director'
 import Stage from './Stage'
 import Timeline from './Timeline'
@@ -53,6 +54,7 @@ export default function Studio() {
   const [sessionStart] = useState(() => Date.now())
   const [sessionElapsed, setSessionElapsed] = useState(0)
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>('stage')
+  const [voiceEnabled, setVoiceEnabled] = useState(true)
   const bp = useBreakpoint()
 
   useEffect(() => {
@@ -89,6 +91,13 @@ export default function Studio() {
   const currentCamera = playback.frame?.camera ?? 'wide'
   const isRecording = recording.takeState === 'recording'
   const sessionStatus = isRecording ? 'RECORDING' : playback.isPlaying ? 'PLAYBACK' : 'IDLE'
+  useEpisodeVoice({
+    enabled: scene === 'episode-pilot' && voiceEnabled,
+    isPlaying: playback.isPlaying,
+    turnIndex: playback.currentTurnIndex,
+    speaker: currentTurn?.speaker,
+    text: currentTurn?.text,
+  })
 
   const liveFrame: DirectorFrame | null = useMemo(() => {
     if (!isRecording || !playback.frame) return playback.frame
@@ -150,6 +159,16 @@ export default function Studio() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          {scene === 'episode-pilot' && (
+            <button
+              type="button"
+              onClick={() => setVoiceEnabled(value => !value)}
+              className="px-2 py-1 rounded border border-studio-border text-[9px] font-bold tracking-wider text-studio-accent"
+              aria-pressed={voiceEnabled}
+            >
+              {voiceEnabled ? 'AI VOICE ON' : 'AI VOICE OFF'}
+            </button>
+          )}
           {!isMobile && (
             <div className="text-right">
               <div className="text-[10px] text-studio-muted truncate max-w-32">
