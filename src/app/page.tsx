@@ -1,5 +1,5 @@
-import Studio from '@/components/Studio'
+import { HubRouter } from '@/components/ProductionHub'
 
 export default function Home() {
-  return <Studio />
+  return <HubRouter />
 }
