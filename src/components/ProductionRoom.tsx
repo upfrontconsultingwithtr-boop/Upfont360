@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState} from 'react'
 import { PRODUCTION_ROOMS, type ProductionRoomId } from '@/lib/production-rooms'
+import { HUB_PAGES, productionHref } from '@/lib/production-hub'
 import { createSegmentRundown, SEGMENT_CATALOG, getSegment, type SegmentId } from '@/lib/segment-catalog'
 import { makePilotDraft, readDirectorDraft, DIRECTOR_STORAGE_KEY, type DirectorDraft } from '@/lib/episode-pilot-scene'
 import {EDITORIAL_PILOTS} from '@/lib/editorial-pilots'
@@ -124,10 +125,14 @@ export default function ProductionRoom({room}:{room:ProductionRoomId}){
  return <main className="production-shell h-[100dvh] overflow-y-auto text-studio-text" id="production-room">
   <header className="production-nav sticky top-0 z-40 border-b border-studio-border px-4 py-2 sm:px-6">
    <div className="mx-auto max-w-6xl">
-    <div className="flex items-center justify-between gap-3"><a className="production-wordmark text-sm font-black tracking-[.24em] text-studio-accent" href="/production">UPFRONT 360°</a><a className="text-xs text-studio-muted hover:text-studio-accent" href="/">Show control room</a></div>
+    <div className="flex items-center justify-between gap-3"><a className="production-wordmark text-sm font-black tracking-[.24em] text-studio-accent" href="/">UPFRONT 360°</a><a className="text-xs text-studio-muted hover:text-studio-accent" href="/">Command Hub</a></div>
     <nav aria-label="Production rooms" className="mt-2 flex flex-wrap gap-1.5">
-     {PRODUCTION_ROOMS.map(entry=><a key={entry.id} href={'/production/'+entry.id} aria-current={room===entry.id?'page':undefined} className={btn+' !px-2.5 !py-1.5 '+(room===entry.id?'border-studio-accent bg-studio-accent/15':'text-studio-muted')}>{entry.label}</a>)}
-     <a className={btn+' !px-2.5 !py-1.5'} href="#production-guests">Guests</a>
+     {HUB_PAGES.slice(1).map(entry=>{
+      const href=productionHref(entry.id)
+      const active=href==='/production/'+room
+      return <a key={entry.id} href={href} aria-current={active?'page':undefined} className={btn+' !px-2.5 !py-1.5 '+(active?'border-studio-accent bg-studio-accent/15':'text-studio-muted')}>{entry.label}</a>
+     })}
+     <a className={btn+' !px-2.5 !py-1.5'} href="/production/reference-lab">Reference Lab</a>
     </nav>
    </div>
   </header>
@@ -137,7 +142,7 @@ export default function ProductionRoom({room}:{room:ProductionRoomId}){
     <p className="production-eyebrow text-[11px] font-bold uppercase tracking-[.3em] text-[#ead092]">Production rooms / {current.code}</p>
     <h1 className="mt-3 text-3xl font-extrabold leading-tight sm:text-5xl">{current.heading}</h1>
     <p className="mt-2 max-w-xl text-sm text-[#c8dce0] sm:text-base">{current.detail}</p>
-    <div className="mt-4 flex flex-wrap gap-2"><span className="production-chip">PRIVATE REVIEW</span><span className="production-chip">BROWSER-LOCAL</span></div>
+    <div className="mt-4 flex flex-wrap gap-2"><span className="production-chip">STUDIO PREVIEW</span><span className="production-chip">BROWSER-LOCAL</span></div>
     </div><RoomSignal code={current.code}/>
    </section>
    {room==='episodes'&&<EpisodeShelf/>}
