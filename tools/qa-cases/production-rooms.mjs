@@ -21,7 +21,7 @@ try {
  await p.getByLabel('Guest display name').fill('Jordan Test')
  await p.getByRole('button',{name:'Add guest',exact:true}).click()
  await p.getByLabel('Recording consent for Jordan Test').selectOption('declined')
- await p.getByRole('link',{name:'Director & Edit',exact:true}).click()
+ await p.getByRole('link',{name:'Director Editor',exact:true}).click()
  await p.getByRole('heading',{name:'The Director’s Room'}).waitFor()
  assert.equal(await p.getByLabel('Recording consent for Jordan Test').inputValue(),'declined')
  await p.getByRole('button',{name:'Real Top News',exact:true}).click()
