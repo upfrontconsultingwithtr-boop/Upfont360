@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef } from 'react'
+import {analyzeFrameToViseme,type VoiceLipSyncState} from '@/lib/voice-lip-sync'
 
 /** Browser-local playback and export use the same mix. No microphone or upload. */
 export function useEpisodeAudioBus() {
@@ -25,17 +26,63 @@ export function useEpisodeAudioBus() {
   }, [])
 
   const episodeSource = useRef<AudioBufferSourceNode | null>(null)
+  const programMonitor = useRef<{node:AnalyserNode;bins:Uint8Array<ArrayBuffer>}|null>(null)
+  const readProgramSpeech = useCallback(():VoiceLipSyncState=>{
+    const current=programMonitor.current
+    if(!current)return {viseme:'rest',weight:0,energy:0}
+    current.node.getByteFrequencyData(current.bins)
+    return analyzeFrameToViseme(current.bins)
+  },[])
   const stopEpisodeTrack = useCallback(() => {
     const source = episodeSource.current
     episodeSource.current = null
+    programMonitor.current=null
     if (source) {
       source.stop()
       source.disconnect()
     }
   }, [])
 
+  const micRef = useRef<{ stream: MediaStream; source: MediaStreamAudioSourceNode; gate: GainNode; analyser: AnalyserNode } | null>(null)
+  const stopMicrophone = useCallback(() => {
+    const mic = micRef.current
+    micRef.current = null
+    if (!mic) return
+    mic.stream.getTracks().forEach(track => track.stop())
+    mic.source.disconnect()
+    mic.gate.disconnect()
+    mic.analyser.disconnect()
+  }, [])
+
+  const connectMicrophone = useCallback(async () => {
+    const bus = await unlock()
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser cannot supply a microphone.')
+    stopMicrophone()
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true },
+    })
+    try {
+      if (busRef.current !== bus || bus.context.state === 'closed') throw new Error('The studio closed before the microphone was ready.')
+      const source = bus.context.createMediaStreamSource(stream)
+      const gate = bus.context.createGain()
+      gate.gain.value = 0
+      const analyser = bus.context.createAnalyser()
+      analyser.fftSize = 64
+      analyser.smoothingTimeConstant = 0.6
+      source.connect(analyser)
+      source.connect(gate)
+      gate.connect(bus.output)
+      micRef.current = { stream, source, gate, analyser }
+      return analyser
+    } catch (error) {
+      stream.getTracks().forEach(track => track.stop())
+      throw error
+    }
+  }, [stopMicrophone, unlock])
+
   const prepareEpisodeTrack = useCallback(async (
     files: Array<{ url: string; startTime: number; endTime: number }>, totalMs: number,
+    liveWindows: Array<{ start: number; end: number }> = [],
   ) => {
     const bus = await unlock()
     const rate = bus.context.sampleRate
@@ -64,25 +111,47 @@ export function useEpisodeAudioBus() {
       source.connect(gain)
       gain.connect(bus.context.destination)
       gain.connect(bus.output)
+      const monitor=bus.context.createAnalyser()
+      monitor.fftSize=64
+      monitor.smoothingTimeConstant=.62
+      gain.connect(monitor) // observation only; do not route to speakers/output again
+      programMonitor.current={node:monitor,bins:new Uint8Array(monitor.frequencyBinCount)}
       source.onended = () => {
         gain.disconnect()
         source.disconnect()
-        if (episodeSource.current === source) episodeSource.current = null
+        if (episodeSource.current === source){episodeSource.current = null;programMonitor.current=null}
       }
       episodeSource.current = source
-      source.start()
+      const start = bus.context.currentTime + 0.01
+      source.start(start)
+      const gate = micRef.current?.gate.gain
+      if (gate) {
+        gate.cancelScheduledValues(start)
+        gate.setValueAtTime(0,start)
+        for (const window of liveWindows) {
+          const a = start + window.start / 1000
+          const b = start + window.end / 1000
+          const fade = Math.min(0.022,(b-a)/4)
+          gate.setValueAtTime(0,a)
+          gate.linearRampToValueAtTime(1,a+fade)
+          gate.setValueAtTime(1,b-fade)
+          gate.linearRampToValueAtTime(0,b)
+        }
+      }
+      return () => Math.max(0,(bus.context.currentTime-start)*1000)
     }
   }, [stopEpisodeTrack, unlock])
 
   useEffect(() => () => {
     stopEpisodeTrack()
+    stopMicrophone()
     const bus = busRef.current
     busRef.current = null
     if (bus) {
       bus.output.stream.getTracks().forEach(track => track.stop())
       if (bus.context.state !== 'closed') void bus.context.close().catch(() => {})
     }
-  }, [stopEpisodeTrack])
+  }, [stopEpisodeTrack, stopMicrophone])
 
-  return { unlock, route, prepareEpisodeTrack, stopEpisodeTrack }
+  return { unlock, route, prepareEpisodeTrack, stopEpisodeTrack, connectMicrophone, stopMicrophone,readProgramSpeech }
 }

@@ -1,0 +1,4 @@
+The Edit Bay uses Mediabunny 1.66.7, distributed under the Mozilla Public License 2.0.
+The library is used unmodified. This distribution includes its full license in mediabunny-MPL-2.0.txt.
+Source: https://github.com/Vanilagy/mediabunny
+Exact distributed package (includes sources): https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.7.tgz

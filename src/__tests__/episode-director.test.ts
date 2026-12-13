@@ -42,3 +42,12 @@ test('exports measured, ordered speaker captions without voice data', () => {
   expect(srt).toContain('2\n00:00:01,940 --> 00:00:03,190\nReco: A second line.')
   expect(srt).not.toContain('blob:')
 })
+
+test('authored pause and live duration are reflected in the rundown',()=>{
+  const draft=makePilotDraft()
+  draft.lines[0].liveLengthMs=5000
+  draft.lines[0].pauseAfterMs=700
+  const base=createEpisodePilotScene(readDirectorDraft(draft))
+  expect(base.turns[0].duration).toBe(5000)
+  expect(base.turns[1].startTime).toBe(6200)
+})

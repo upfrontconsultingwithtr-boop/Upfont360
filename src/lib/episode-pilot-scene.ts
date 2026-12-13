@@ -28,6 +28,8 @@ export interface DirectorLine {
   shot: typeof DIRECTOR_SHOTS[number]
   emotion: typeof DIRECTOR_MOODS[number]
   intent: Intent
+  pauseAfterMs?: number
+  liveLengthMs?: number
 }
 
 export interface DirectorDraft { version: 1; title: string; lines: DirectorLine[] }
@@ -55,7 +57,13 @@ export function readDirectorDraft(value: unknown): DirectorDraft {
         !DIRECTOR_SHOTS.includes(line.shot) || !DIRECTOR_MOODS.includes(line.emotion) || !INTENTS.includes(line.intent)) {
       throw new Error(`Check line ${i + 1}: enter dialogue and choose a valid host, camera and mood.`)
     }
-    return { speaker: line.speaker, text: line.text.trim(), shot: line.shot, emotion: line.emotion, intent: line.intent }
+    if (line.pauseAfterMs !== undefined && (!Number.isFinite(line.pauseAfterMs) || line.pauseAfterMs < 0 || line.pauseAfterMs > 3000))
+      throw new Error(`Line ${i+1} needs a pause between 0 and 3 seconds.`)
+    if (line.liveLengthMs !== undefined && (!Number.isFinite(line.liveLengthMs) || line.liveLengthMs < 500 || line.liveLengthMs > 30_000))
+      throw new Error(`Line ${i+1} needs a live length between 0.5 and 30 seconds.`)
+    return { speaker: line.speaker, text: line.text.trim(), shot: line.shot, emotion: line.emotion, intent: line.intent,
+      ...(line.pauseAfterMs !== undefined ? {pauseAfterMs:Math.round(line.pauseAfterMs)} : {}),
+      ...(line.liveLengthMs !== undefined ? {liveLengthMs:Math.round(line.liveLengthMs)} : {}) }
   })
   return { version: 1, title: item.title.trim(), lines }
 }
@@ -70,9 +78,12 @@ export function sameDirectorDialogue(before: DirectorDraft, after: DirectorDraft
 
 export function createEpisodePilotScene(draft: DirectorDraft = makePilotDraft()): EpisodeManifest {
   let currentTime = 500
-  const turns: PerformanceTurn[] = draft.lines.map(({speaker, intent, text, shot, emotion}, index) => {
-    const transcript = generateWordTimings(text, 0, 145)
-    const duration = (transcript.at(-1)?.end ?? 0) + 500
+  const turns: PerformanceTurn[] = draft.lines.map(({speaker, intent, text, shot, emotion, pauseAfterMs, liveLengthMs}, index) => {
+    const estimated = generateWordTimings(text, 0, 145)
+    const spokenMs = estimated.at(-1)?.end ?? 1
+    const scale = liveLengthMs === undefined ? 1 : Math.min(8,liveLengthMs/Math.max(1,spokenMs))
+    const transcript = scale===1 ? estimated : estimated.map(w=>({...w,start:Math.round(w.start*scale),end:Math.round(w.end*scale)}))
+    const duration = liveLengthMs ?? spokenMs + 500
     const turn: PerformanceTurn = {
       id: `episode-pilot-${index + 1}`,
       speaker, text,
@@ -87,7 +98,7 @@ export function createEpisodePilotScene(draft: DirectorDraft = makePilotDraft())
       startTime: currentTime,
       duration,
     }
-    currentTime += duration + 300
+    currentTime += duration + (pauseAfterMs ?? 300)
     return turn
   })
   return {

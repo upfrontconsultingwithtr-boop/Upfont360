@@ -10,6 +10,9 @@ interface EpisodeVoiceOptions {
   speaker?: Speaker
   text?: string
   localAudio?: string
+  localDurationSeconds?: number
+  currentOffset?: () => number
+  seekRevision?: number
   routeAudio?: (audio: HTMLAudioElement) => (() => void) | undefined
   allowFallback?: boolean
   onMode?: (mode: 'private-local' | 'browser-fallback' | 'silent') => void
@@ -24,6 +27,9 @@ export function useEpisodeVoice({
   speaker,
   text,
   localAudio,
+  localDurationSeconds,
+  currentOffset,
+  seekRevision,
   onMode,
   routeAudio,
   allowFallback = true,
@@ -34,12 +40,19 @@ export function useEpisodeVoice({
       return
     }
 
+    const resumeAt=Math.max(0,currentOffset?.() ?? 0)
+    if (localDurationSeconds && localDurationSeconds <= resumeAt) {
+      onMode?.('silent')
+      return
+    }
+
     // A local pack is the free, private voice-clone path. The object URL is
     // created from a user-selected file and is never sent to a server.
     if (localAudio) {
       const audio = new Audio(localAudio)
       audio.preload = 'auto'
       audio.volume = 0.95
+      if (resumeAt > 0) audio.currentTime = resumeAt
       const disconnect = routeAudio?.(audio)
       let active = true
       const playLocal = async () => {
@@ -51,8 +64,9 @@ export function useEpisodeVoice({
           // Autoplay can be blocked until the user presses Play. In that case
           // fall back to the browser voice instead of leaving the stage silent.
           if (!active) return
-          onMode?.(allowFallback ? 'browser-fallback' : 'silent')
-          if (allowFallback) speakBrowserVoice()
+          const canSpeak = allowFallback && resumeAt < 0.2
+          onMode?.(canSpeak ? 'browser-fallback' : 'silent')
+          if (canSpeak) speakBrowserVoice()
         }
       }
       void playLocal()
@@ -66,7 +80,7 @@ export function useEpisodeVoice({
       }
     }
 
-    if (!allowFallback || !('speechSynthesis' in window)) {
+    if (!allowFallback || resumeAt >= 0.2 || !('speechSynthesis' in window)) {
       onMode?.('silent')
       return
     }
@@ -88,7 +102,7 @@ export function useEpisodeVoice({
   // turnId makes the dependency explicit for packs whose files are keyed by
   // the stable manifest ID instead of the array position.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, isPlaying, speaker, text, turnIndex, turnId, localAudio, routeAudio, allowFallback])
+  }, [enabled, isPlaying, speaker, text, turnIndex, turnId, localAudio, localDurationSeconds, currentOffset, seekRevision, routeAudio, allowFallback])
 
   useEffect(() => () => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()

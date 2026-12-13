@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import {
   DIRECTOR_MOODS, DIRECTOR_SHOTS, MAX_DIRECTOR_LINES, directorDialogue,
   makePilotDraft, readDirectorDraft, type DirectorDraft, type DirectorLine,
@@ -27,7 +27,15 @@ export default function EpisodeDirector({ initial, onApply, onClose }: {
 }) {
   const [draft, setDraft] = useState(initial)
   const [error, setError] = useState('')
+  const [savedAt, setSavedAt] = useState<number | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      localStorage.setItem('upfront360.director.autosave', JSON.stringify(draft))
+      setSavedAt(Date.now())
+    }, 220)
+    return () => window.clearTimeout(timer)
+  }, [draft])
   const edit = (i: number, patch: Partial<DirectorLine>) =>
     setDraft(d => ({ ...d, lines: d.lines.map((line, n) => n === i ? { ...line, ...patch } : line) }))
   const move = (i: number, offset: number) => {
@@ -81,6 +89,22 @@ export default function EpisodeDirector({ initial, onApply, onClose }: {
               <label className="text-xs text-studio-muted">Mood<select aria-label={`Mood for line ${i + 1}`} value={line.emotion} onChange={e => edit(i, { emotion: e.target.value as DirectorLine['emotion'] })} className={field}>{DIRECTOR_MOODS.map(m => <option key={m} value={m}>{m}</option>)}</select></label>
             </div>
             <textarea aria-label={`Dialogue for line ${i + 1}`} rows={2} maxLength={600} value={line.text} onChange={e => edit(i, { text: e.target.value })} className={field} />
+            <details className="mt-2 rounded-md border border-studio-border px-2 py-1">
+              <summary className="cursor-pointer text-xs text-studio-muted">Timing and pauses</summary>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <label className="text-xs text-studio-muted">Live line length (seconds)
+                  <input aria-label={`Live length for line ${i+1}`} type="number" min="0.5" max="30" step="0.1" placeholder="Auto"
+                    value={line.liveLengthMs===undefined?'':line.liveLengthMs/1000}
+                    onChange={e=>edit(i,{liveLengthMs:e.target.value===''?undefined:Number(e.target.value)*1000})} className={field} />
+                </label>
+                <label className="text-xs text-studio-muted">Pause after (seconds)
+                  <input aria-label={`Pause after line ${i+1}`} type="number" min="0" max="3" step="0.1" placeholder="0.3"
+                    value={line.pauseAfterMs===undefined?'':line.pauseAfterMs/1000}
+                    onChange={e=>edit(i,{pauseAfterMs:e.target.value===''?undefined:Number(e.target.value)*1000})} className={field} />
+                </label>
+              </div>
+              <p className="mt-1 text-xs text-studio-muted">AI lines use the length of their imported audio.</p>
+            </details>
             <div className="mt-1 flex justify-end gap-1">
               <button type="button" className={btn} aria-label={`Move line ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
               <button type="button" className={btn} aria-label={`Move line ${i + 1} down`} disabled={i === draft.lines.length - 1} onClick={() => move(i, 1)}>↓</button>
@@ -100,7 +124,7 @@ export default function EpisodeDirector({ initial, onApply, onClose }: {
           <button type="button" className={btn} onClick={() => { setDraft(makePilotDraft()); setError('') }}>Load sample</button>
           <input ref={fileRef} aria-label="Open episode draft JSON" type="file" accept=".json,application/json" onChange={importDraft} className="hidden" />
         </div>
-        <p className="text-xs text-studio-muted">Drafts stay in this browser. New dialogue needs matching local voice files to record.</p>
+        <p className="text-xs text-studio-muted">Drafts stay in this browser. New dialogue needs matching local voice files to record. {savedAt ? <span className="text-studio-accent" aria-live="polite">Autosaved locally · {new Date(savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span> : 'Autosaving…'}</p>
       </footer>
     </section>
   )
