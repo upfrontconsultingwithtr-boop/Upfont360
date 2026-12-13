@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useRef, useMemo, useCallback, type ChangeEvent, type InputHTMLAttributes } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, type ChangeEvent } from 'react'
 import { createDemoScene } from '@/lib/demo-scene'
 import { createLikenessTestScene } from '@/lib/likeness-test-scene'
 import { createEpisodePilotScene, DIRECTOR_STORAGE_KEY, makePilotDraft, readDirectorDraft, sameDirectorDialogue, type DirectorDraft } from '@/lib/episode-pilot-scene'
@@ -410,9 +410,6 @@ export default function Studio() {
                 type="file"
                 accept="audio/*"
                 multiple
-                // Chrome-only directory selection is progressive enhancement;
-                // the same picker also accepts a batch of individual WAV files.
-                {...({ webkitdirectory: '', directory: '' } as InputHTMLAttributes<HTMLInputElement>)}
                 onChange={importPrivateVoicePack}
                 className="hidden"
                 aria-label="Import private local voice pack"
