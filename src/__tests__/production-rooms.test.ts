@@ -17,7 +17,8 @@ test('all editorial formats have guest cues and current news never auto-clears',
   expect(rundown.state).toBe(segment.id==='top-news'?'editorial-hold':'draft')
  }
 })
-test('both full editorial pilots are valid studio drafts with both hosts',()=>{
+test('all four full editorial pilots are valid studio drafts with both hosts',()=>{
+ expect(Object.keys(EDITORIAL_PILOTS)).toHaveLength(4)
  for(const draft of Object.values(EDITORIAL_PILOTS)){
   expect(readDirectorDraft(draft).lines.length).toBeGreaterThan(6)
   expect(new Set(draft.lines.map(line=>line.speaker))).toEqual(new Set(['tiff','reco']))
