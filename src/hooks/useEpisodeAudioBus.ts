@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef } from 'react'
+import {analyzeFrameToViseme,type VoiceLipSyncState} from '@/lib/voice-lip-sync'
 
 /** Browser-local playback and export use the same mix. No microphone or upload. */
 export function useEpisodeAudioBus() {
@@ -25,9 +26,17 @@ export function useEpisodeAudioBus() {
   }, [])
 
   const episodeSource = useRef<AudioBufferSourceNode | null>(null)
+  const programMonitor = useRef<{node:AnalyserNode;bins:Uint8Array<ArrayBuffer>}|null>(null)
+  const readProgramSpeech = useCallback(():VoiceLipSyncState=>{
+    const current=programMonitor.current
+    if(!current)return {viseme:'rest',weight:0,energy:0}
+    current.node.getByteFrequencyData(current.bins)
+    return analyzeFrameToViseme(current.bins)
+  },[])
   const stopEpisodeTrack = useCallback(() => {
     const source = episodeSource.current
     episodeSource.current = null
+    programMonitor.current=null
     if (source) {
       source.stop()
       source.disconnect()
@@ -102,10 +111,15 @@ export function useEpisodeAudioBus() {
       source.connect(gain)
       gain.connect(bus.context.destination)
       gain.connect(bus.output)
+      const monitor=bus.context.createAnalyser()
+      monitor.fftSize=64
+      monitor.smoothingTimeConstant=.62
+      gain.connect(monitor) // observation only; do not route to speakers/output again
+      programMonitor.current={node:monitor,bins:new Uint8Array(monitor.frequencyBinCount)}
       source.onended = () => {
         gain.disconnect()
         source.disconnect()
-        if (episodeSource.current === source) episodeSource.current = null
+        if (episodeSource.current === source){episodeSource.current = null;programMonitor.current=null}
       }
       episodeSource.current = source
       const start = bus.context.currentTime + 0.01
@@ -139,5 +153,5 @@ export function useEpisodeAudioBus() {
     }
   }, [stopEpisodeTrack, stopMicrophone])
 
-  return { unlock, route, prepareEpisodeTrack, stopEpisodeTrack, connectMicrophone, stopMicrophone }
+  return { unlock, route, prepareEpisodeTrack, stopEpisodeTrack, connectMicrophone, stopMicrophone,readProgramSpeech }
 }
