@@ -2,8 +2,9 @@ export const HUB_PAGES = [
   { id: 'home', label: 'Command Hub', eyebrow: 'UPFRONT 360°' },
   { id: 'episodes', label: 'AI Episodes', eyebrow: 'WATCH' },
   { id: 'dual-ai', label: 'Dual AI Studio', eyebrow: 'SIMULATE' },
-  { id: 'host-record', label: 'Host Recording', eyebrow: 'RECORD' },
-  { id: 'guests', label: 'Guest Creator', eyebrow: 'INVITE' },
+  { id: 'host-record', label: 'Co-Host Studio', eyebrow: 'RECORD' },
+  { id: 'live-avatar', label: 'Live Avatar', eyebrow: 'PERFORM' },
+  { id: 'guests', label: 'Guest Green Room', eyebrow: 'INVITE' },
   { id: 'director', label: 'Director Editor', eyebrow: 'DIRECT' },
   { id: 'topics', label: 'Topic Desk', eyebrow: 'PROGRAM' },
 ] as const
