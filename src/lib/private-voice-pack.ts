@@ -150,6 +150,23 @@ export async function restorePrivateVoicePack(
   }
 }
 
+/** Remove the browser-local pack without touching any source files or uploads. */
+export async function clearStoredPrivateVoicePack(): Promise<void> {
+  const db = await openVoicePackDb()
+  if (!db) return
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(VOICE_STORE_NAME, 'readwrite')
+      transaction.objectStore(VOICE_STORE_NAME).delete(VOICE_PACK_ID)
+      transaction.oncomplete = () => resolve()
+      transaction.onerror = () => reject(transaction.error ?? new Error('Could not clear voice pack'))
+      transaction.onabort = () => reject(transaction.error ?? new Error('Could not clear voice pack'))
+    })
+  } finally {
+    db.close()
+  }
+}
+
 /** Object URLs only. Reading metadata doesn't require a mic or an upload. */
 export async function measurePrivateVoicePack(pack: PrivateVoicePack): Promise<Record<string, number>> {
   const measured = await Promise.all(Object.entries(pack.files).map(([id, url]) =>
