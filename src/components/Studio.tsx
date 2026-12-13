@@ -37,12 +37,11 @@ function useBreakpoint() {
 }
 
 export default function Studio() {
-  const manifest = useMemo(() => {
-    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('scene') === 'likeness-test') {
-      return createLikenessTestScene()
-    }
-    return createDemoScene()
+  const [showLikenessScene, setShowLikenessScene] = useState(false)
+  useEffect(() => {
+    setShowLikenessScene(new URLSearchParams(window.location.search).get('scene') === 'likeness-test')
   }, [])
+  const manifest = useMemo(() => showLikenessScene ? createLikenessTestScene() : createDemoScene(), [showLikenessScene])
   const playback = usePlayback(manifest)
   const stageCanvasRef = useRef<HTMLCanvasElement>(null)
   const recording = useRecording(stageCanvasRef)
@@ -100,11 +99,9 @@ export default function Studio() {
     return frame
   }, [playback.frame, isRecording, recording.lipSync])
 
+  const [showPreview, setShowPreview] = useState(false)
   const handleListen = useCallback(() => {
-    if (recording.audioUrl) {
-      const audio = new Audio(recording.audioUrl)
-      audio.play()
-    }
+    if (recording.audioUrl) setShowPreview(true)
   }, [recording.audioUrl])
 
   const handleDownload = useCallback(() => {
@@ -112,7 +109,8 @@ export default function Studio() {
     const url = URL.createObjectURL(recording.audioBlob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = `upfront-360-take-${new Date().toISOString().replace(/[:.]/g, '-')}.webm`
+    const ext = recording.audioBlob.type.includes('mp4') ? 'mp4' : 'webm'
+    anchor.download = `upfront-360-take-${new Date().toISOString().replace(/[:.]/g, '-')}.${ext}`
     document.body.appendChild(anchor)
     anchor.click()
     anchor.remove()
@@ -257,6 +255,12 @@ export default function Studio() {
                   canvasRef={stageCanvasRef}
                 />
 
+                {showPreview && recording.audioUrl && !isRecording && (
+                  <div className="absolute inset-0 z-30 flex flex-col bg-black/95">
+                    <button type="button" onClick={() => setShowPreview(false)} className="self-end px-2 py-1 text-xs">Close preview</button>
+                    <video src={recording.audioUrl} controls playsInline aria-label="Recorded take preview" className="w-full min-h-0 flex-1" />
+                  </div>
+                )}
                 {/* Caption overlay */}
                 {playback.frame?.captionText && (
                   <div className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 max-w-[85%] sm:max-w-[70%]">
@@ -324,8 +328,8 @@ export default function Studio() {
               onListen={handleListen}
               onDownload={handleDownload}
               onKeep={recording.keepTake}
-              onRetake={recording.retake}
-              onDelete={recording.deleteTake}
+              onRetake={() => { setShowPreview(false); recording.retake() }}
+              onDelete={() => { setShowPreview(false); recording.deleteTake() }}
               audioLevels={recording.audioLevels}
               compact={isMobile}
             />

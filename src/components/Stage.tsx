@@ -1,4 +1,5 @@
 'use client'
+import { APPROVED_HOST_FRAMES } from '@/lib/approved-host-frames'
 import { useRef, useEffect, useState, type RefObject } from 'react'
 import { CameraShot } from '@/lib/types'
 import { DirectorFrame } from '@/lib/performance-director'
@@ -492,7 +493,7 @@ function drawFloor(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillRect(0, floorY, w, h * 0.1)
 }
 
-function drawStudioBackground(ctx: CanvasRenderingContext2D, w: number, h: number, isRecording: boolean, time: number) {
+function drawStudioBackground(ctx: CanvasRenderingContext2D, w: number, h: number, isRecording: boolean, time: number, foreground = true) {
   // Base dark studio fill
   const bg = ctx.createLinearGradient(0, 0, 0, h)
   bg.addColorStop(0, '#08081a')
@@ -524,6 +525,8 @@ function drawStudioBackground(ctx: CanvasRenderingContext2D, w: number, h: numbe
   // Floor
   drawFloor(ctx, w, h)
 
+  if (!foreground) return
+
   // News desk
   drawNewsDesk(ctx, w, h)
 
@@ -535,6 +538,39 @@ function drawStudioBackground(ctx: CanvasRenderingContext2D, w: number, h: numbe
 
   // Tally light
   drawTallyLight(ctx, w, h, isRecording, time)
+}
+
+/**
+ * The published asset is one reference sheet, not a cast scene.
+ * Paint exactly the two front reference poses, clipped to their silhouettes.
+ * All composition occurs on the canvas read by MediaRecorder.
+ */
+function drawApprovedCast(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number) {
+  const cardH = h * 1.13
+  for (const [name, anchor] of [['tiff', 0.315], ['reco', 0.685]] as const) {
+    const card = APPROVED_HOST_FRAMES[name]
+    const srcX = img.naturalWidth * card.left
+    const srcW = img.naturalWidth * (card.right - card.left)
+    const cardW = cardH * srcW / img.naturalHeight
+    const left = w * anchor - cardW / 2
+    const top = h * .105
+    ctx.save()
+    ctx.beginPath()
+    // Stop below the front desk; don't draw a second set of feet beneath it.
+    ctx.rect(0, 0, w, h * .634)
+    ctx.clip()
+    ctx.beginPath()
+    card.contour.forEach(([u, v], i) => {
+      const x = left + u * cardW
+      const y = top + v * cardH
+      if (i === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    })
+    ctx.closePath()
+    ctx.clip()
+    ctx.drawImage(img, srcX, 0, srcW, img.naturalHeight, left, top, cardW, cardH)
+    ctx.restore()
+  }
 }
 
 interface CameraTransform {
@@ -559,11 +595,11 @@ function getCameraTransform(shot: CameraShot, w: number, h: number): CameraTrans
   }
 }
 
-export default function Stage({ frame, camera, width: inputWidth, height: inputHeight, isRecording = false, canvasRef: forwardedCanvasRef }: StageProps) {
+export default function Stage({ frame, camera, isRecording = false, canvasRef: forwardedCanvasRef }: StageProps) {
   // Flexbox can briefly report only the controls row as the stage height.
   // Normalize to a broadcast-safe 16:9 working height before any canvas math.
-  const width = Math.max(inputWidth, 960)
-  const height = Math.max(inputHeight, width * 0.5625)
+  const width = 960
+  const height = 540
   const internalCanvasRef = useRef<HTMLCanvasElement>(null)
   const canvasRef = forwardedCanvasRef ?? internalCanvasRef
   const portraitImageRef = useRef<HTMLImageElement | null>(null)
@@ -611,7 +647,8 @@ export default function Stage({ frame, camera, width: inputWidth, height: inputH
     const directPortrait = portraitImageRef.current
     if (directPortrait) {
       ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.drawImage(directPortrait, 0, 0, width, height)
+      drawStudioBackground(ctx, width, height, isRecording, timeRef.current, false)
+      drawApprovedCast(ctx, directPortrait, width, height)
       drawNewsDesk(ctx, width, height)
       drawDeskProps(ctx, width, height)
       drawDeskMicrophones(ctx, width, height)
@@ -625,63 +662,24 @@ export default function Stage({ frame, camera, width: inputWidth, height: inputH
     ctx.scale(cam.scale, cam.scale)
     ctx.translate(-width / 2 + cam.x, -height / 2 + cam.y)
 
-    // The likeness composition owns the stage background. Keeping the legacy
-    // skyline pass here causes it to repaint over the lower half of the
-    // reference portrait during the live render loop.
-    const portraitForFrame = portraitImageRef.current
-    if (!portraitForFrame) {
-      drawStudioBackground(ctx, width, height, isRecording, timeRef.current)
-    } else {
-      const stageGrad = ctx.createLinearGradient(0, 0, 0, height)
-      stageGrad.addColorStop(0, '#031c22')
-      stageGrad.addColorStop(0.7, '#062a31')
-      stageGrad.addColorStop(1, '#080a12')
-      ctx.fillStyle = stageGrad
-      ctx.fillRect(0, 0, width, height)
-    }
+    drawStudioBackground(ctx, width, height, isRecording, timeRef.current)
 
     const tiffState = frame?.tiff ?? createDefaultCharacterState('tiff')
     const recoState = frame?.reco ?? createDefaultCharacterState('reco')
-
-    // Use the approved likeness portrait as the visible performer source. The
-    // vector rig remains as a safe fallback while the asset is loading.
-    const portrait = portraitImageRef.current
-    if (portrait) {
-      // The source is a wide, two-host portrait. Fit it to the stage first so
-      // both faces and upper bodies remain visible on every viewport. It is
-      // deliberately drawn after the old procedural set: this prevents the
-      // legacy skyline/branding layer from covering the likeness artwork.
-      const portraitW = width * 1.02
-      const portraitH = portraitW * (portrait.height / portrait.width)
-      const portraitX = (width - portraitW) / 2
-      ctx.save()
-      ctx.globalCompositeOperation = 'source-over'
-      ctx.globalAlpha = 1
-      ctx.drawImage(portrait, portraitX, height * 0.015, portraitW, portraitH)
-      ctx.restore()
-      // Keep the production desk, props, microphones, and tally light in the
-      // foreground so the portrait reads as an actual broadcast set.
-      drawNewsDesk(ctx, width, height)
-      drawDeskProps(ctx, width, height)
-      drawDeskMicrophones(ctx, width, height)
-      drawTallyLight(ctx, width, height, isRecording, timeRef.current)
-    } else {
-      const charScale = Math.min(width, height) * 0.0025
-      const charY = height * 0.52
-      drawCharacter(ctx, tiffState, width * 0.3, charY, charScale, false)
-      drawCharacter(ctx, recoState, width * 0.7, charY, charScale, true)
-    }
-
+    const charScale = Math.min(width, height) * 0.0025
+    const charY = height * 0.52
+    drawCharacter(ctx, tiffState, width * 0.3, charY, charScale, false)
+    drawCharacter(ctx, recoState, width * 0.7, charY, charScale, true)
     ctx.restore()
   })
 
   return (
-    <div className="relative overflow-hidden" style={{ width, height }}>
+    <div className="relative h-full w-full overflow-hidden">
       <canvas
         ref={canvasRef}
         width={width}
         height={height}
-        className="absolute inset-0 w-full h-full"
+        className="absolute inset-0 w-full h-full object-contain"
         style={{ imageRendering: 'auto' }}
       />
     </div>

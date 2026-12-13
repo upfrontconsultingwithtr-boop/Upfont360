@@ -148,7 +148,7 @@ export default function Controls({
               onClick={onListen}
               className="transport-btn h-7 sm:h-8 px-2 sm:px-3 bg-white/5 hover:bg-white/10 text-studio-text text-[10px] sm:text-xs"
             >
-              LISTEN
+              PREVIEW
             </button>
             <button
               onClick={onDownload}
