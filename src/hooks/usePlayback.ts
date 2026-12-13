@@ -8,6 +8,7 @@ interface PlaybackState {
   currentTime: number
   currentTurnIndex: number
   frame: DirectorFrame | null
+  seekRevision: number
 }
 
 export function usePlayback(manifest: EpisodeManifest, onComplete?: () => void) {
@@ -16,15 +17,17 @@ export function usePlayback(manifest: EpisodeManifest, onComplete?: () => void) 
     currentTime: 0,
     currentTurnIndex: -1,
     frame: null,
+    seekRevision: 0,
   })
 
   const rafRef = useRef<number>(0)
   const startWallRef = useRef<number>(0)
   const startOffsetRef = useRef<number>(0)
   const frameCountRef = useRef<number>(0)
+  const externalClock = useRef<(()=>number)|null>(null)
 
   const tick = useCallback(() => {
-    const elapsed = Date.now() - startWallRef.current
+    const elapsed = externalClock.current?.() ?? performance.now() - startWallRef.current
     const currentTime = startOffsetRef.current + elapsed
     frameCountRef.current++
 
@@ -40,18 +43,21 @@ export function usePlayback(manifest: EpisodeManifest, onComplete?: () => void) 
 
     const frame = getDirectorFrame(manifest.turns, currentTime, frameCountRef.current)
 
-    setState({
+    setState(s => ({
+      ...s,
       isPlaying: true,
       currentTime,
       currentTurnIndex: turnIndex,
       frame,
-    })
+    }))
 
     rafRef.current = requestAnimationFrame(tick)
   }, [manifest, onComplete])
 
   const play = useCallback(() => {
-    startWallRef.current = Date.now()
+    externalClock.current=null
+    cancelAnimationFrame(rafRef.current)
+    startWallRef.current = performance.now()
     startOffsetRef.current = state.currentTime
     frameCountRef.current = 0
     setState(s => ({ ...s, isPlaying: true }))
@@ -64,18 +70,23 @@ export function usePlayback(manifest: EpisodeManifest, onComplete?: () => void) 
   }, [])
 
   const seek = useCallback((time: number) => {
-    startOffsetRef.current = time
-    startWallRef.current = Date.now()
-    const frame = getDirectorFrame(manifest.turns, time, frameCountRef.current)
-    setState(s => ({ ...s, currentTime: time, frame }))
+    externalClock.current=null
+    if(!Number.isFinite(time)) return
+    const target = Math.min(manifest.totalDuration,Math.max(0,time))
+    startOffsetRef.current = target
+    startWallRef.current = performance.now()
+    const frame = getDirectorFrame(manifest.turns,target,frameCountRef.current)
+    const currentTurnIndex = manifest.turns.findIndex(t=>target>=t.startTime && target<t.startTime+t.duration)
+    setState(s => ({ ...s,currentTime:target,currentTurnIndex,frame,seekRevision:s.seekRevision+1 }))
   }, [manifest])
 
-  const restart = useCallback(() => {
+  const restart = useCallback((clock?:()=>number) => {
+    externalClock.current=clock??null
     cancelAnimationFrame(rafRef.current)
     startOffsetRef.current = 0
-    startWallRef.current = Date.now()
+    startWallRef.current = performance.now()
     frameCountRef.current = 0
-    setState({ isPlaying: true, currentTime: 0, currentTurnIndex: -1, frame: null })
+    setState(s=>({isPlaying:true,currentTime:0,currentTurnIndex:-1,frame:null,seekRevision:s.seekRevision+1}))
     rafRef.current = requestAnimationFrame(tick)
   }, [tick])
 
