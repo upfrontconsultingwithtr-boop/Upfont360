@@ -658,12 +658,22 @@ export default function Stage({ frame, camera, width, height, isRecording = fals
   })
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={width}
-      height={height}
-      className="w-full h-full"
-      style={{ imageRendering: 'auto' }}
-    />
+    <div className="relative w-full h-full overflow-hidden">
+      <canvas
+        ref={canvasRef}
+        width={width}
+        height={height}
+        className="absolute inset-0 w-full h-full"
+        style={{ imageRendering: 'auto' }}
+      />
+      <div className="absolute inset-x-0 top-0 h-[62%] overflow-hidden pointer-events-none" style={{ zIndex: 2 }}>
+        <img
+          src="/tiff-reco-v5.png"
+          alt="Tiff and Reco likeness hosts"
+          className="block w-full h-auto"
+          draggable={false}
+        />
+      </div>
+    </div>
   )
 }
