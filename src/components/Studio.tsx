@@ -8,6 +8,7 @@ import { usePlayback } from '@/hooks/usePlayback'
 import { useRecording } from '@/hooks/useRecording'
 import { useEpisodeAudioBus } from '@/hooks/useEpisodeAudioBus'
 import { useEpisodeVoice } from '@/hooks/useEpisodeVoice'
+import {CINEMATIC_DEFAULT,CINEMATIC_KEY,getCinematicFrame,readCinematicPackage,withCinematicHandles} from '@/lib/cinematic-package'
 import { EPISODE_CASTS, liveWindows, speakerIsLive, splitEpisodeCast, withLiveCountIn, type EpisodeCast } from '@/lib/episode-cast'
 import { makeEpisodeSrt } from '@/lib/episode-captions'
 import { fitEpisodeToAudio } from '@/lib/episode-audio-timing'
@@ -60,6 +61,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
   const [onAirCamera,setOnAirCamera] = useState<'follow'|typeof DIRECTOR_SHOTS[number]>('follow')
   const [cameraDevice, setCameraDevice] = useState('')
   const [showStageCaptions, setShowStageCaptions] = useState(false)
+  const [cinematicLook,setCinematicLook]=useState(CINEMATIC_DEFAULT)
   const localCameras = useLiveCameras()
   const anyCamera = !!(localCameras.feeds.shared || localCameras.feeds.tiff || localCameras.feeds.reco)
   const [directorOpen, setDirectorOpen] = useState(false)
@@ -69,10 +71,14 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
   const keepInProgress = useRef(false)
   const [draftNotice, setDraftNotice] = useState('')
   useEffect(() => {
-    const query = new URLSearchParams(window.location.search).get('scene')
+    const params = new URLSearchParams(window.location.search)
+    const query = params.get('scene')
+    const requestedTake=params.get('take')
+    if(workspace==='cohost'&&requestedTake&&/^[a-f0-9-]{36}$/i.test(requestedTake)){setLibraryFocus(requestedTake);setLibraryOpen(true)}
     const requested = workspace==='cohost'?'episode-pilot':query==='likeness-test'||query==='episode-pilot'||query==='demo'?query:initialScene
     setScene(requested)
     if (requested === 'episode-pilot') {
+      try {setCinematicLook(readCinematicPackage(JSON.parse(localStorage.getItem(CINEMATIC_KEY)||'null')))}catch{}
       try {
         const raw = localStorage.getItem(DIRECTOR_STORAGE_KEY)
         if (raw) setDirectorDraft(readDirectorDraft(JSON.parse(raw)))
@@ -103,8 +109,8 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
         .filter(turn => privateVoicePack?.durations[turn.id])
         .map(turn=>[turn.id,privateVoicePack!.durations[turn.id]]),
     )
-    return withLiveCountIn(fitEpisodeToAudio(sourceManifest,measured),castMode)
-  },[scene,sourceManifest,privateVoicePack,castMode])
+    return withCinematicHandles(withLiveCountIn(fitEpisodeToAudio(sourceManifest,measured),castMode),cinematicLook)
+  },[scene,sourceManifest,privateVoicePack,castMode,cinematicLook])
   const stageCanvasRef = useRef<HTMLCanvasElement>(null)
   const recording = useRecording(stageCanvasRef)
   const [showPreview, setShowPreview] = useState(false)
@@ -300,6 +306,11 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     return frame
   }, [scene, castMode, currentTurn, playback.frame, isRecording, recording.lipSync])
 
+  const cinematic=scene==='episode-pilot'?getCinematicFrame(manifest,cinematicLook,castMode,playback.currentTime,isRecording||playback.isPlaying||playback.currentTime>0):undefined
+  const avatarSpeaker=isRecording&&scene==='episode-pilot'&&currentTurn?.speaker!=='guest'?currentTurn?.speaker:undefined
+  const liveAvatar=avatarSpeaker&&speakerIsLive(castMode,avatarSpeaker)
+  const avatarSpeech=avatarSpeaker&&(cinematicLook.enabled||(workspace==='cohost'&&liveAvatar))
+    ?{host:avatarSpeaker,signal:liveAvatar?recording.lipSync:episodeBus.readProgramSpeech()}:undefined
   const stageFrame = showStageCaptions && currentTurn && liveFrame
     ? { ...liveFrame, captionText: currentTurn.text, captionSpeaker: currentTurn.speaker }
     : liveFrame
@@ -613,6 +624,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
                 <input type="checkbox" checked={showStageCaptions} onChange={event=>setShowStageCaptions(event.target.checked)} disabled={isRecording} />
                 Record on-screen captions
               </label>
+              {cinematicLook.enabled&&<span className="rounded border border-studio-accent/30 px-2 py-1 text-[10px] text-studio-accent">Cinematic graphics on</span>}
               {(hasSavedVoice || privateVoicePack) && !forgetConfirm && (
                 <button type="button" disabled={isRecording || importingVoice || restoringVoice}
                   className="rounded-md border border-studio-border px-2 py-1.5 text-xs text-studio-muted"
@@ -744,7 +756,8 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
                   broadcast={scene === 'episode-pilot' || onAirCamera !== 'follow'}
                   showCaptions={scene === 'episode-pilot' && showStageCaptions}
                   liveFeeds={localCameras.feeds}
-                  avatarSpeech={workspace==='cohost'&&isRecording&&currentTurn&&currentTurn.speaker!=='guest'&&speakerIsLive(castMode,currentTurn.speaker)?{host:currentTurn.speaker,signal:recording.lipSync}:undefined}
+                  cinematic={cinematic}
+                  avatarSpeech={avatarSpeech}
                   suspended={directorOpen || libraryOpen}
                   onCapturedFrame={recording.requestVideoFrame}
                   canvasRef={stageCanvasRef}
