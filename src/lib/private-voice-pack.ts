@@ -9,39 +9,6 @@ export interface PrivateVoicePack {
   count: number
 }
 
-type StoredVoiceEntry = {
-  id: string
-  type: string
-  data: ArrayBuffer
-}
-
-type StoredVoicePack = {
-  id: 'episode-pilot'
-  provider: PrivateVoicePack['provider']
-  entries: StoredVoiceEntry[]
-  savedAt: number
-}
-
-const VOICE_DB_NAME = 'upfront360-private-voice-v1'
-const VOICE_DB_VERSION = 1
-const VOICE_STORE_NAME = 'packs'
-const VOICE_PACK_ID = 'episode-pilot'
-
-function openVoicePackDb(): Promise<IDBDatabase | null> {
-  if (typeof indexedDB === 'undefined') return Promise.resolve(null)
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(VOICE_DB_NAME, VOICE_DB_VERSION)
-    request.onupgradeneeded = () => {
-      const db = request.result
-      if (!db.objectStoreNames.contains(VOICE_STORE_NAME)) {
-        db.createObjectStore(VOICE_STORE_NAME, { keyPath: 'id' })
-      }
-    }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('Voice storage unavailable'))
-  })
-}
-
 function stem(name: string): string {
   return name
     .toLowerCase()
@@ -63,17 +30,14 @@ export function mapPrivateVoiceFiles(
 
   turns.forEach((turn, index) => {
     const turnNumber = String(index + 1).padStart(2, '0')
-    // The renderer names files episode-pilot-01.wav while the manifest uses
-    // episode-pilot-1. Accept both forms so a generated pack imports directly.
-    const paddedTurnId = turn.id.replace(/\d+$/, turnNumber)
     const candidates = [
       stem(turn.id),
-      stem(paddedTurnId),
+      `episode-pilot-${turnNumber}`,
       `${turn.speaker}-${turnNumber}`,
       `${turn.speaker}-${index + 1}`,
       `${turn.speaker}-turn-${turnNumber}`,
     ]
-    const match = stems.find(item => candidates.includes(item.stem))
+    const match = candidates.map(candidate=>stems.find(item=>item.stem===candidate)).find(Boolean)
     if (match) urls[turn.id] = URL.createObjectURL(match.file)
   })
 
@@ -87,88 +51,6 @@ export function mapPrivateVoiceFiles(
 export function revokePrivateVoicePack(pack: PrivateVoicePack | null): void {
   if (!pack) return
   Object.values(pack.files).forEach(url => URL.revokeObjectURL(url))
-}
-
-/**
- * Keep the imported pack in this browser only. No source path, reference clip,
- * or remote URL is stored; only the selected audio bytes needed for the pilot.
- */
-export async function persistPrivateVoicePack(pack: PrivateVoicePack): Promise<void> {
-  const db = await openVoicePackDb()
-  if (!db) throw new Error('Browser storage unavailable')
-  try {
-    const entries = await Promise.all(Object.entries(pack.files).map(async ([id, url]) => {
-      const response = await fetch(url)
-      if (!response.ok) throw new Error(`Could not save ${id}`)
-      return {
-        id,
-        type: response.headers.get('content-type') || 'audio/wav',
-        data: await response.arrayBuffer(),
-      }
-    }))
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(VOICE_STORE_NAME, 'readwrite')
-      transaction.objectStore(VOICE_STORE_NAME).put({
-        id: VOICE_PACK_ID,
-        provider: pack.provider,
-        entries,
-        savedAt: Date.now(),
-      } satisfies StoredVoicePack)
-      transaction.oncomplete = () => resolve()
-      transaction.onerror = () => reject(transaction.error ?? new Error('Could not save voice pack'))
-      transaction.onabort = () => reject(transaction.error ?? new Error('Could not save voice pack'))
-    })
-  } finally {
-    db.close()
-  }
-}
-
-/** Restore the one-time import for this browser/device, if one exists. */
-export async function restorePrivateVoicePack(
-  turns: Array<{ id: string; speaker: string }>,
-): Promise<PrivateVoicePack | null> {
-  const db = await openVoicePackDb()
-  if (!db) return null
-  try {
-    const stored = await new Promise<StoredVoicePack | undefined>((resolve, reject) => {
-      const transaction = db.transaction(VOICE_STORE_NAME, 'readonly')
-      const request = transaction.objectStore(VOICE_STORE_NAME).get(VOICE_PACK_ID)
-      request.onsuccess = () => resolve(request.result as StoredVoicePack | undefined)
-      request.onerror = () => reject(request.error ?? new Error('Could not read voice pack'))
-    })
-    if (!stored?.entries?.length) return null
-    const byId = new Map(stored.entries.map(entry => [entry.id, entry]))
-    const files: Record<string, string> = {}
-    turns.forEach(turn => {
-      const entry = byId.get(turn.id)
-      if (entry) files[turn.id] = URL.createObjectURL(new Blob([entry.data], { type: entry.type }))
-    })
-    if (!Object.keys(files).length) return null
-    return {
-      provider: stored.provider,
-      files,
-      count: Object.keys(files).length,
-    }
-  } finally {
-    db.close()
-  }
-}
-
-/** Remove the browser-local pack without touching any source files or uploads. */
-export async function clearStoredPrivateVoicePack(): Promise<void> {
-  const db = await openVoicePackDb()
-  if (!db) return
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(VOICE_STORE_NAME, 'readwrite')
-      transaction.objectStore(VOICE_STORE_NAME).delete(VOICE_PACK_ID)
-      transaction.oncomplete = () => resolve()
-      transaction.onerror = () => reject(transaction.error ?? new Error('Could not clear voice pack'))
-      transaction.onabort = () => reject(transaction.error ?? new Error('Could not clear voice pack'))
-    })
-  } finally {
-    db.close()
-  }
 }
 
 /** Object URLs only. Reading metadata doesn't require a mic or an upload. */
@@ -197,4 +79,88 @@ export async function measurePrivateVoicePack(pack: PrivateVoicePack): Promise<R
     }),
   ))
   return Object.fromEntries(measured)
+}
+
+const VOICE_DB = 'upfront360-private-voice-v1'
+const VOICE_STORE = 'packs'
+const VOICE_KEY = 'episode-pilot'
+
+interface SavedVoicePack {
+  id: typeof VOICE_KEY
+  signature: string
+  entries: Array<{ id:string; audio:Blob; lengthMs:number }>
+}
+
+export async function voiceDialogueSignature(turns: Array<{speaker:string;text:string}>): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(turns.map(turn=>[turn.speaker,turn.text.trim()])))
+  const hash = await crypto.subtle.digest('SHA-256',bytes)
+  return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('')
+}
+
+async function openVoiceStorage(): Promise<IDBDatabase> {
+  return new Promise((resolve,reject) => {
+    if (typeof indexedDB === 'undefined') { reject(new Error('Browser storage is unavailable')); return }
+    const request = indexedDB.open(VOICE_DB,1)
+    request.onupgradeneeded = () => request.result.createObjectStore(VOICE_STORE,{keyPath:'id'})
+    request.onblocked = () => reject(new Error('Voice storage is blocked by another tab'))
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => { request.result.onversionchange = () => request.result.close(); resolve(request.result) }
+  })
+}
+
+async function editStoredAudio(action:(store:IDBObjectStore)=>void): Promise<void> {
+  const db = await openVoiceStorage()
+  try {
+    await new Promise<void>((resolve,reject) => {
+      const tx = db.transaction(VOICE_STORE,'readwrite')
+      tx.oncomplete = () => resolve()
+      tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('Audio could not be saved locally'))
+      try { action(tx.objectStore(VOICE_STORE)) } catch(e) { tx.abort(); reject(e) }
+    })
+  } finally { db.close() }
+}
+
+export async function saveVoiceForDialogue(
+  signature:string, pack:PrivateVoicePack, durations:Record<string,number>,
+): Promise<void> {
+  const entries = await Promise.all(Object.entries(pack.files).map(async ([id,url]) => {
+    if (!url.startsWith('blob:')) throw new Error('Only local audio can be saved')
+    const response = await fetch(url)
+    if (!response.ok) throw new Error('Could not read local audio')
+    return { id, audio:await response.blob(), lengthMs:durations[id] }
+  }))
+  await editStoredAudio(store=>store.put({ id:VOICE_KEY,signature,entries } satisfies SavedVoicePack))
+}
+
+export async function readVoiceForDialogue(signature:string,turnIds:ReadonlySet<string>): Promise<{
+  pack: (PrivateVoicePack & {durations:Record<string,number>}) | null;
+  hasSavedAudio: boolean;
+}> {
+  const db = await openVoiceStorage()
+  try {
+    const row = await new Promise<SavedVoicePack | undefined>((resolve,reject) => {
+      const tx = db.transaction(VOICE_STORE,'readonly')
+      const req = tx.objectStore(VOICE_STORE).get(VOICE_KEY)
+      req.onerror = () => reject(req.error)
+      tx.onabort = () => reject(tx.error)
+      req.onsuccess = () => resolve(req.result)
+    })
+    // An unsigned legacy pack can be cleared, but is never silently assigned
+    // to a script. Changing line order, speaker or text also blocks re-use.
+    if (!row || row.signature !== signature || !Array.isArray(row.entries)) return {pack:null,hasSavedAudio:!!row}
+    const files:Record<string,string> = {}
+    const durations:Record<string,number> = {}
+    for (const entry of row.entries) {
+      if (!entry || !turnIds.has(entry.id) || !(entry.audio instanceof Blob) ||
+          !Number.isFinite(entry.lengthMs) || entry.lengthMs <= 0 || files[entry.id]) continue
+      files[entry.id] = URL.createObjectURL(entry.audio)
+      durations[entry.id] = entry.lengthMs
+    }
+    const count = Object.keys(files).length
+    return {pack:count ? {provider:'local-fallback',files,durations,count} : null,hasSavedAudio:true}
+  } finally { db.close() }
+}
+
+export function forgetStoredVoice(): Promise<void> {
+  return editStoredAudio(store=>store.delete(VOICE_KEY))
 }
