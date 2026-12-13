@@ -86,6 +86,7 @@ try {
  await p.getByRole('button',{name:'Record',exact:true}).click();
  const stop=p.getByRole('button',{name:'Stop Recording',exact:true});
  await stop.waitFor();await p.waitForTimeout(2800);await stop.click();
+ await p.getByLabel('Recorded take preview',{exact:true}).waitFor({timeout:12000});
  await p.getByRole('button',{name:'KEEP',exact:true}).click();
  await p.getByRole('status').filter({hasText:'Take saved'}).waitFor();
  await p.reload();await library.click();
