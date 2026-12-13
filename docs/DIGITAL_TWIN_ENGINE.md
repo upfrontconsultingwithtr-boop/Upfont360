@@ -12,7 +12,7 @@ This is the product direction for the private Upfront 360 performance engine. It
 
 ## Privacy boundary
 
-The original natural conversation is reference material. It stays in the private reference vault and is not placed in the repository, Firebase, or a public episode. The browser-local vault accepts object URLs and IndexedDB entries only; no remote upload is part of the current implementation.
+The original natural conversation is reference material. It stays in the private reference vault and is not placed in the repository, Firebase, or a public episode. The browser-local vault stores reference blobs and metadata in IndexedDB, supports local preview and explicit removal, and makes no remote upload. Browser storage is profile- and device-specific and is not encrypted by this app; do not use a shared device for sensitive recordings. Clearing site data can erase local references, so keep the original source files separately.
 
 ## Pipeline
 
