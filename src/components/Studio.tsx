@@ -584,7 +584,8 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
       </header>
 
       {scene === 'episode-pilot' && !directorOpen && !libraryOpen && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-studio-border px-3 py-2">
+        <div className="flex shrink-0 flex-col gap-2 border-b border-studio-border px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{manifest.title}</p>
             {draftNotice && <p role="status" className="mt-0.5 text-[11px] leading-snug text-studio-muted">{draftNotice}</p>}
@@ -604,6 +605,11 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
             onClick={downloadCaptions}
             title="Download editable captions for the recorded take"
             className="rounded-md border border-studio-border px-3 py-2 text-xs text-studio-text disabled:opacity-40">Download captions</button>
+          </div>
+          <StudioPreflight result={takePreflight} onAction={()=>{
+            if(takePreflight.action==="import")voiceInputRef.current?.click()
+            else if(takePreflight.action==="enable")setVoiceEnabled(true)
+          }}/>
         </div>
       )}
 
@@ -856,10 +862,6 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
             {startingEpisode && <p role="status" className="px-3 text-xs text-studio-accent">Preparing the take…</p>}
             {episodeError && <p role="alert" className="p-2 text-sm text-red-300">{episodeError}</p>}
 
-            {scene==='episode-pilot'&&<StudioPreflight result={takePreflight} onAction={()=>{
-              if(takePreflight.action==='import')voiceInputRef.current?.click()
-              else if(takePreflight.action==='enable')setVoiceEnabled(true)
-            }}/>} 
             {/* Controls */}
             {recording.recordingError && (
               <p role="alert" className="px-3 py-2 text-sm text-red-300">
