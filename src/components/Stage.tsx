@@ -1,6 +1,7 @@
 'use client'
 import {drawCinematicPackage} from '@/lib/cinematic-canvas'
 import type {CinematicFrame} from '@/lib/cinematic-package'
+import {performanceTarget,smoothPerformance,REST_POSE,type HostPose,type PerformanceHost} from '@/lib/host-performance'
 import { APPROVED_HOST_FRAMES } from '@/lib/approved-host-frames'
 import { useRef, useEffect, useState, type RefObject } from 'react'
 import { CameraShot } from '@/lib/types'
@@ -23,6 +24,7 @@ interface StageProps {
   avatarSpeech?: { host: 'tiff' | 'reco'; signal: VoiceLipSyncState }
   soloHost?: 'tiff' | 'reco'
   cinematic?: CinematicFrame
+  naturalPerformance?: boolean
 }
 
 function drawCitySkylightWindows(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -556,7 +558,18 @@ function drawStudioBackground(ctx: CanvasRenderingContext2D, w: number, h: numbe
  * Paint exactly the two front reference poses, clipped to their silhouettes.
  * All composition occurs on the canvas read by MediaRecorder.
  */
-function drawApprovedCast(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number, soloHost?: StageProps['soloHost']) {
+const cachedContours:Partial<Record<PerformanceHost,{key:string;path:Path2D}>>={}
+function portraitContour(name:PerformanceHost,left:number,top:number,w:number,h:number){
+ const key=[left,top,w,h].join(':')
+ const cached=cachedContours[name]
+ if(cached?.key===key)return cached.path
+ const path=new Path2D()
+ APPROVED_HOST_FRAMES[name].contour.forEach(([u,v],i)=>i?path.lineTo(left+u*w,top+v*h):path.moveTo(left+u*w,top+v*h))
+ path.closePath()
+ cachedContours[name]={key,path}
+ return path
+}
+function drawApprovedCast(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number, soloHost?: StageProps['soloHost'], poses?:Record<PerformanceHost,HostPose>) {
   const cardH = h * 1.13
   for (const [name, anchor] of [['tiff', 0.315], ['reco', 0.685]] as const) {
     if(soloHost && name!==soloHost)continue
@@ -571,18 +584,41 @@ function drawApprovedCast(ctx: CanvasRenderingContext2D, img: HTMLImageElement, 
     // Stop below the front desk; don't draw a second set of feet beneath it.
     ctx.rect(0, 0, w, h * .634)
     ctx.clip()
-    ctx.beginPath()
-    card.contour.forEach(([u, v], i) => {
-      const x = left + u * cardW
-      const y = top + v * cardH
-      if (i === 0) ctx.moveTo(x, y)
-      else ctx.lineTo(x, y)
-    })
-    ctx.closePath()
-    ctx.clip()
+    const pose=poses?.[name]
+    if(pose){
+      ctx.translate(w*anchor,h*.49)
+      ctx.rotate(pose.roll)
+      ctx.translate(-w*anchor+pose.x,-h*.49+pose.y)
+    }
+    ctx.clip(portraitContour(name,left,top,cardW,cardH))
     ctx.drawImage(img, srcX, 0, srcW, img.naturalHeight, left, top, cardW, cardH)
+    if(pose){
+      if(pose.blink>.08)paintBlink(ctx,img,name,srcX,srcW,left,top,cardW,cardH,pose.blink)
+      if(pose.mouth>.04)drawAvatarMouth(ctx,img,{host:name,signal:{weight:pose.mouth,energy:Math.max(.052,pose.energy),viseme:pose.viseme}},w,h)
+    }
     ctx.restore()
   }
+}
+
+// Matching patches sampled from the same portrait. A closing eyelid covers
+// the iris without introducing a different-color synthetic eye.
+function paintBlink(ctx:CanvasRenderingContext2D,img:HTMLImageElement,host:PerformanceHost,srcX:number,srcW:number,
+  left:number,top:number,cardW:number,cardH:number,closed:number){
+ const eyes=host==='tiff'?[[.533,.110],[.638,.116]]:[[.460,.101],[.566,.101]]
+ const uSize=.032,vSize=.0047
+ for(const [u,v] of eyes){
+  const x=left+u*cardW,y=top+v*cardH
+  const rw=cardW*uSize,rh=cardH*vSize
+  ctx.save();ctx.beginPath()
+  ctx.ellipse(x,y,rw,rh,0,0,Math.PI*2);ctx.clip()
+  ctx.globalAlpha=.91*closed
+  const sy=(v-.012)*img.naturalHeight
+  ctx.drawImage(img,srcX+(u-uSize)*srcW,sy,uSize*2*srcW,.0075*img.naturalHeight,x-rw,y-rh,rw*2,rh*2)
+  ctx.globalAlpha=.64*closed
+  ctx.strokeStyle=host==='tiff'?'#503329':'#3c2721';ctx.lineWidth=.63
+  ctx.beginPath();ctx.moveTo(x-rw,y);ctx.quadraticCurveTo(x,y+rh*.55,x+rw,y);ctx.stroke()
+  ctx.restore()
+ }
 }
 
 // Calibrated over the approved public artwork. This is a lightweight,
@@ -708,7 +744,7 @@ function drawBroadcastCaption(ctx:CanvasRenderingContext2D, frame:DirectorFrame|
 }
 
 export default function Stage({
-  frame,camera,isRecording=false,liveFeeds,broadcast=false,showCaptions=false,suspended=false,avatarSpeech,soloHost,cinematic,onCapturedFrame,canvasRef:forwardedCanvasRef,
+  frame,camera,isRecording=false,liveFeeds,broadcast=false,showCaptions=false,suspended=false,avatarSpeech,soloHost,cinematic,naturalPerformance=false,onCapturedFrame,canvasRef:forwardedCanvasRef,
 }: StageProps) {
   const width=960
   const height=540
@@ -716,9 +752,9 @@ export default function Stage({
   const canvasRef=forwardedCanvasRef??internalCanvasRef
   const portraitImageRef=useRef<HTMLImageElement|null>(null)
   const [assetState,setAssetState]=useState<'loading'|'ready'|'failed'>('loading')
-  const current=useRef({frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost,cinematic})
+  const current=useRef({frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost,cinematic,naturalPerformance})
 
-  useEffect(() => { current.current={frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost,cinematic} })
+  useEffect(() => { current.current={frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost,cinematic,naturalPerformance} })
   useEffect(() => {
     const image=new Image()
     image.onload=()=>{portraitImageRef.current=image;setAssetState('ready')}
@@ -738,9 +774,15 @@ export default function Stage({
     set.width=width
     set.height=height
     const setContext=set.getContext('2d')
-    if(!setContext)return
+    const foreground=document.createElement('canvas')
+    foreground.width=width;foreground.height=height
+    const foregroundContext=foreground.getContext('2d')
+    if(!setContext||!foregroundContext)return
     let lastPortrait:HTMLImageElement|null|undefined
     let lastSoloHost:StageProps['soloHost']
+    let lastNatural=false
+    let rigStarted=0
+    const poses:Record<PerformanceHost,HostPose>={tiff:REST_POSE,reco:REST_POSE}
     let frameId=0
     let last=0
     let lastX=0,lastY=0,lastScale=1
@@ -748,19 +790,22 @@ export default function Stage({
       frameId=requestAnimationFrame(loop)
       if (time-last<31 && last) return
       const data=current.current
-      const factor=data.cinematic?.look.camera==='cut'?1:Math.min(1,1-Math.exp(-(time-last)/120))
+      const dt=last?time-last:33
+      if(!rigStarted)rigStarted=time
+      const factor=data.cinematic?.look.camera==='cut'?1:Math.min(1,1-Math.exp(-dt/120))
       last=time
       const phase=time/1000
       const portrait=portraitImageRef.current
-      if (lastPortrait!==portrait || lastSoloHost!==data.soloHost) {
+      if (lastPortrait!==portrait || lastSoloHost!==data.soloHost || lastNatural!==data.naturalPerformance) {
         lastPortrait=portrait
         lastSoloHost=data.soloHost
+        lastNatural=data.naturalPerformance
         setContext.clearRect(0,0,width,height)
+        foregroundContext.clearRect(0,0,width,height)
         drawStudioBackground(setContext,width,height,false,0,false)
-        if(portrait)drawApprovedCast(setContext,portrait,width,height,data.soloHost)
-        drawNewsDesk(setContext,width,height)
-        drawDeskProps(setContext,width,height)
-        drawDeskMicrophones(setContext,width,height)
+        if(portrait&&!lastNatural)drawApprovedCast(setContext,portrait,width,height,data.soloHost)
+        const desk=lastNatural?foregroundContext:setContext
+        drawNewsDesk(desk,width,height);drawDeskProps(desk,width,height);drawDeskMicrophones(desk,width,height)
       }
       const feeds=data.liveFeeds
       const cameras=Boolean(feeds?.shared||feeds?.tiff||feeds?.reco)
@@ -782,7 +827,23 @@ export default function Stage({
       ctx.scale(lastScale,lastScale)
       ctx.translate(-width/2+lastX,-height/2+lastY)
       ctx.drawImage(set,0,0)
-      const animated=!!(portrait && data.avatarSpeech && drawAvatarMouth(ctx,portrait,data.avatarSpeech,width,height))
+      let animated=false
+      if(portrait&&data.naturalPerformance){
+        const currentSpeaker=data.avatarSpeech?.host??data.frame?.captionSpeaker
+        for(const host of ['tiff','reco'] as const){
+          const voice=data.avatarSpeech?.host===host?data.avatarSpeech.signal:undefined
+          poses[host]=smoothPerformance(poses[host],performanceTarget(host,time-rigStarted,data.frame?.[host],voice,!!currentSpeaker&&currentSpeaker!==host),dt)
+        }
+        drawApprovedCast(ctx,portrait,width,height,data.soloHost,poses)
+        ctx.drawImage(foreground,0,0)
+        animated=!!data.avatarSpeech&&poses[data.avatarSpeech.host].mouth>.05
+        const blink=data.soloHost?poses[data.soloHost].blink:Math.max(poses.tiff.blink,poses.reco.blink)
+        const mode=blink>.52?'blink':'idle'
+        if(canvas.dataset.performanceRig!==mode)canvas.dataset.performanceRig=mode
+      }else{
+        if(canvas.dataset.performanceRig)delete canvas.dataset.performanceRig
+        animated=!!(portrait && data.avatarSpeech && drawAvatarMouth(ctx,portrait,data.avatarSpeech,width,height))
+      }
       if(data.avatarSpeech){if(canvas.dataset.avatarMotion!==(animated?'active':'rest'))canvas.dataset.avatarMotion=animated?'active':'rest'}
       else if(canvas.dataset.avatarMotion)delete canvas.dataset.avatarMotion
       ctx.restore()
