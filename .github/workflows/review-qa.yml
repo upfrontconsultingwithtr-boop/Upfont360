@@ -1,0 +1,59 @@
+name: Upfront 360 Review QA
+
+on:
+  push:
+    branches:
+      - review/production-hub-editorial
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "tools/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.js"
+      - ".github/workflows/review-qa.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upfront-review-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out review code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install system media tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install app dependencies
+        run: npm ci
+
+      - name: Build static production app
+        run: npm run build
+
+      - name: Run unit and acceptance tests
+        run: npx jest --runInBand --coverage=false
+
+      - name: Provision isolated QA Chromium
+        run: npm run qa:setup-browser
+
+      - name: Run all browser acceptance suites
+        env:
+          UPFRONT_QA_OCR: "0"
+        run: npm run qa:browser
