@@ -666,7 +666,7 @@ export default function Stage({ frame, camera, width, height, isRecording = fals
         className="absolute inset-0 w-full h-full"
         style={{ imageRendering: 'auto' }}
       />
-      <div className="absolute overflow-hidden pointer-events-none" style={{ left: 0, top: 0, width, height, zIndex: 20 }}>
+      <div className="absolute overflow-hidden pointer-events-none" style={{ left: 0, top: 0, width: '100%', height: 'min(420px, 62vh)', zIndex: 20 }}>
         <img
           src="/tiff-reco-v5.png"
           alt="Tiff and Reco likeness hosts"
