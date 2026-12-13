@@ -292,7 +292,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     return ()=>document.removeEventListener('visibilitychange',keepVideoVisible)
   },[isRecording,playback.pause,recording.stopRecording,episodeBus.stopEpisodeTrack,episodeBus.stopMicrophone])
 
-  const sessionStatus = isRecording ? 'RECORDING' : playback.isPlaying ? 'PLAYBACK' : 'IDLE'
+  const sessionStatus = recording.isFinalizing ? 'FINISHING' : isRecording ? 'RECORDING' : playback.isPlaying ? 'PLAYBACK' : 'IDLE'
   useEpisodeVoice({
     enabled: scene === 'episode-pilot' && voiceEnabled && !isRecording && !!currentTurn && !speakerIsLive(castMode,currentTurn.speaker),
     isPlaying: playback.isPlaying,
