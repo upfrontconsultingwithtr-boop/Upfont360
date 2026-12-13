@@ -6,6 +6,7 @@ import {
   readRoughCut, renderRoughCut, roughCutCaptions, roughCutLength, ROUGH_CUT_LIMIT_SECONDS,
   ROUGH_CUT_LIMIT_SEGMENTS, ROUGH_CUT_STORAGE_KEY, type RoughSegment,
 } from '@/lib/rough-cut'
+import {canUseGuestClip,GUEST_STORAGE_KEY} from '@/lib/guest-roster'
 import { checkedRange, inspectTakeVideo, renderTrimmedTake, supportsTrimExport, trimCaptionTrack } from '@/lib/take-edit'
 
 const control = 'rounded-md border border-studio-border px-3 py-2 text-xs text-studio-text hover:bg-white/10 disabled:opacity-35'
@@ -34,6 +35,7 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
   const [exportProgress,setExportProgress] = useState<number | null>(null)
   const [trimSupported,setTrimSupported] = useState(false)
   const [rough,setRough] = useState<RoughSegment[]>([])
+  const [,refreshConsent]=useState(0)
   const alive = useRef(false)
   const pending = useRef(false)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -42,12 +44,13 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
   const previewRef = useRef<TakeRange | null>(null)
 
   const openTake = async (item:TakeMeta) => {
-    const blob = await readTake(item.id)
-    if (!blob) throw new Error('The video for this take is missing from this browser.')
+    const allowed=canUseGuestClip(item.guest)
+    const blob = allowed ? await readTake(item.id) : null
+    if (allowed&&!blob) throw new Error('The video for this take is missing from this browser.')
     if (!alive.current) return
     previewRef.current = null
     setActive(item)
-    setMedia(blob)
+    setMedia(canUseGuestClip(item.guest)?(blob??null):null)
     setTitle(item.title)
     setStart(String(item.range?.start ?? 0))
     setEnd(String(item.range?.end ?? item.duration))
@@ -74,6 +77,21 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
     void load()
     return () => { alive.current = false; exportRef.current?.abort() }
   },[initialId])
+
+  useEffect(()=>{
+    const sync=(event:StorageEvent)=>{
+      if (event.key!==GUEST_STORAGE_KEY&&event.key!==null)return
+      refreshConsent(n=>n+1)
+      if (active?.guest&&!canUseGuestClip(active.guest)){
+        videoRef.current?.pause()
+        setMedia(null)
+      }else if(active?.guest&&!media){
+        void openTake(active).catch(()=>setError('The guest clip could not be reopened.'))
+      }
+    }
+    window.addEventListener('storage',sync)
+    return ()=>window.removeEventListener('storage',sync)
+  },[active,media])
 
   useEffect(() => {
     if (!media) { setUrl(''); return }
@@ -164,7 +182,7 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
   }
 
   const exportClip = async () => {
-    if (!active || !media || exportRef.current || pending.current) return
+    if (!active || !media || exportRef.current || pending.current || !canUseGuestClip(active.guest)) return
     setError('')
     setNotice('')
     const controller = new AbortController()
@@ -176,6 +194,7 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
         if (alive.current) setExportProgress(Math.round(100*p))
       })
       if (!alive.current || controller.signal.aborted) return
+      if (!canUseGuestClip(active.guest)) throw new Error('Guest permission changed during export. Nothing downloaded.')
       downloadTake(clip,takeFileName(title,'-trim'+videoExtension(clip.type)))
       setNotice('Trimmed video downloaded. Your original is still in the library.')
     } catch (e) {
@@ -188,7 +207,7 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
 
   const saveCaptions = (trim: boolean) => {
     setError('')
-    if (!active?.captions) return
+    if (!active?.captions || !canUseGuestClip(active.guest)) return
     try {
       const captions = trim ? trimCaptionTrack(active.captions,range()) : active.captions
       if (!captions) { setNotice('No caption cues fall inside this trim.'); return }
@@ -202,7 +221,7 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
   }
 
   const addRoughSegment = () => {
-    if (!active) return
+    if (!active || !canUseGuestClip(active.guest)) return
     setError('')
     try {
       const next = [...rough,{id:crypto.randomUUID(),takeId:active.id,title:title.trim() || active.title,
@@ -222,8 +241,10 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
     changeRough(next)
   }
 
+  const sourceMap=new Map(takes.map(take=>[take.id,take]))
+  const roughUsable=()=>rough.every(part=>sourceMap.has(part.takeId)&&canUseGuestClip(sourceMap.get(part.takeId)?.guest))
   const exportRough = async () => {
-    if (pending.current || exportRef.current || rough.length<2) return
+    if (pending.current || exportRef.current || rough.length<2 || !roughUsable()) return
     const controller=new AbortController()
     exportRef.current=controller
     setExportProgress(0)
@@ -231,6 +252,9 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
     setError('')
     videoRef.current?.pause()
     try{
+      const latest=new Map((await listTakes()).map(take=>[take.id,take]))
+      const usable=()=>rough.every(cut=>latest.has(cut.takeId)&&canUseGuestClip(latest.get(cut.takeId)?.guest))
+      if(!usable())throw new Error('An original is missing or guest permission is no longer active. Remove blocked clips from the rough cut.')
       const parts=await Promise.all(rough.map(async cut=>{
         const blob=await readTake(cut.takeId)
         if(!blob)throw new Error('A source take was removed. Rebuild the rough cut.')
@@ -238,6 +262,7 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
       }))
       const result=await renderRoughCut(parts,controller.signal,n=>{if(alive.current)setExportProgress(Math.round(n*100))})
       if(alive.current&&!controller.signal.aborted){
+        if(!usable())throw new Error('Guest permission changed during export. Nothing downloaded.')
         downloadTake(result,takeFileName('upfront-360-rough-cut',videoExtension(result.type)))
         setNotice('Rough cut downloaded. All source takes were preserved.')
       }
@@ -250,11 +275,13 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
   }
 
   const exportRoughCaptions = () => {
+    if(!roughUsable())return
     const srt=roughCutCaptions(rough)
     if (!srt) {setNotice('No saved caption cues are inside the selected clip ranges.');return}
     downloadTake(new Blob([srt],{type:'application/x-subrip'}),'upfront-360-rough-cut.srt')
   }
 
+  const mayUse=!!active&&canUseGuestClip(active.guest)
   const exporting = exportProgress !== null
   const locked = busy || exporting
   return (
@@ -275,7 +302,7 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
         {error && <p className="mb-3 rounded-md border border-red-400/20 p-2 text-sm text-red-300" role="alert">{error}</p>}
         {notice && <p className="mb-3 text-sm text-studio-accent" role="status">{notice}</p>}
         {!active && <p className="p-3 text-sm text-studio-muted">No saved takes yet. Record and keep a take in the studio, or import a local video.</p>}
-        {active && media && <div className="grid min-w-0 gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        {active && <div className="grid min-w-0 gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
           <aside aria-label="Saved takes" className="min-w-0 space-y-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-studio-muted">{takes.length} saved {takes.length===1?'take':'takes'}</h3>
             <div className="max-h-44 space-y-2 overflow-y-auto lg:max-h-96">
@@ -283,12 +310,14 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
                 onClick={() => void work(()=>openTake(item))}
                 className={`block w-full rounded-md border p-2 text-left ${item.id===active.id?'border-studio-accent/50 bg-studio-accent/10':'border-studio-border bg-white/5'}`}>
                   <span className="block truncate text-sm">{item.title}</span>
-                  <span className="block text-[11px] text-studio-muted">{pretty(item.duration)} s · {megabytes(item.size)} · {item.source==='import'?'Import':'Studio'}</span>
+                  <span className="block text-[11px] text-studio-muted">{pretty(item.duration)} s · {megabytes(item.size)} · {item.guest?'Guest clip':item.source==='import'?'Import':'Studio'}</span>
                   <span className="block text-[10px] text-studio-muted">{date(item.createdAt)}</span>
                 </button>)}
             </div>
           </aside>
           <div className="min-w-0 space-y-3">
+            {active.guest&&!mayUse&&<p role="alert" className="rounded-lg border border-amber-400/40 p-3 text-sm text-amber-200">Guest permission is not active. This clip cannot be played, trimmed, or exported here. You can still remove it from this browser.</p>}
+            {media && mayUse && <>
             {url && <video key={url} ref={videoRef} src={url} controls playsInline preload="metadata"
               aria-label="Saved take preview" className="max-h-[44vh] w-full rounded-lg bg-black"
               onTimeUpdate={e => {
@@ -317,10 +346,11 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
               <button className={control} type="button" disabled={locked} onClick={()=>void previewClip()}>Preview trim</button>
               <button className={control} type="button" disabled={locked || !trimSupported} onClick={()=>void exportClip()}>Export trimmed video</button>
               <button className={control} type="button" disabled={locked} onClick={addRoughSegment}>Add range to rough cut</button>
-              <button className={control} type="button" disabled={locked} onClick={()=>downloadTake(media,takeFileName(title,videoExtension(active.type)))}>Download original</button>
+              <button className={control} type="button" disabled={locked} onClick={()=>{if(canUseGuestClip(active.guest))downloadTake(media,takeFileName(title,videoExtension(active.type)))}}>Download original</button>
               {active.captions && <><button className={control} type="button" disabled={locked} onClick={()=>saveCaptions(false)}>Original captions</button><button className={control} type="button" disabled={locked} onClick={()=>saveCaptions(true)}>Trimmed captions</button></>}
             </div>
             {!trimSupported && <p className="text-xs text-studio-muted">This browser does not support video trim export. Original downloads still work.</p>}
+            </>}
             {exporting && <div className="flex flex-wrap items-center gap-2 text-xs" role="status">
               <progress max={100} value={exportProgress} aria-label="Trim export progress" /> {exportProgress}% · Keep this tab open.
               <button className={control} type="button" onClick={()=>exportRef.current?.abort()}>Cancel export</button>
@@ -341,9 +371,10 @@ export default function TakeLibrary({ initialId, onClose }: { initialId?: string
                 </li>)}
               </ol>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button className={accent} type="button" disabled={locked||!trimSupported||rough.length<2} onClick={()=>void exportRough()}>Export rough cut video</button>
-                {rough.some(part=>part.captions)&&<button className={control} type="button" disabled={locked} onClick={exportRoughCaptions}>Rough cut captions</button>}
+                <button className={accent} type="button" disabled={locked||!trimSupported||rough.length<2||!roughUsable()} onClick={()=>void exportRough()}>Export rough cut video</button>
+                {rough.some(part=>part.captions)&&<button className={control} type="button" disabled={locked||!roughUsable()} onClick={exportRoughCaptions}>Rough cut captions</button>}
               </div>
+              {!roughUsable()&&<p className="mt-2 text-xs text-amber-300">Remove clips with missing originals or inactive guest permission before exporting.</p>}
               <p className="mt-2 text-xs text-studio-muted">The order and ranges are saved in this browser. Exports use hard cuts, without changing the source takes.</p>
             </section>}
             <div className="border-t border-studio-border pt-2">
