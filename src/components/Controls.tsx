@@ -11,6 +11,7 @@ interface ControlsProps {
   onRecord: () => void
   onStopRecording: () => void
   onListen: () => void
+  onDownload: () => void
   onKeep: () => void
   onRetake: () => void
   onDelete: () => void
@@ -38,6 +39,7 @@ export default function Controls({
   onRecord,
   onStopRecording,
   onListen,
+  onDownload,
   onKeep,
   onRetake,
   onDelete,
@@ -147,6 +149,12 @@ export default function Controls({
               className="transport-btn h-7 sm:h-8 px-2 sm:px-3 bg-white/5 hover:bg-white/10 text-studio-text text-[10px] sm:text-xs"
             >
               LISTEN
+            </button>
+            <button
+              onClick={onDownload}
+              className="transport-btn h-7 sm:h-8 px-2 sm:px-3 bg-studio-accent/15 hover:bg-studio-accent/25 text-studio-accent border-studio-accent/20 text-[10px] sm:text-xs font-semibold"
+            >
+              DOWNLOAD
             </button>
             <button
               onClick={onKeep}

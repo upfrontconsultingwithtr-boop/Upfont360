@@ -107,6 +107,18 @@ export default function Studio() {
     }
   }, [recording.audioUrl])
 
+  const handleDownload = useCallback(() => {
+    if (!recording.audioBlob) return
+    const url = URL.createObjectURL(recording.audioBlob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `upfront-360-take-${new Date().toISOString().replace(/[:.]/g, '-')}.webm`
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }, [recording.audioBlob])
+
   const isMobile = bp === 'mobile'
   const isTablet = bp === 'tablet'
 
@@ -310,6 +322,7 @@ export default function Studio() {
               onRecord={recording.startRecording}
               onStopRecording={recording.stopRecording}
               onListen={handleListen}
+              onDownload={handleDownload}
               onKeep={recording.keepTake}
               onRetake={recording.retake}
               onDelete={recording.deleteTake}
