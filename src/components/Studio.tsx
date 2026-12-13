@@ -40,9 +40,11 @@ function useBreakpoint() {
 
 export default function Studio() {
   const [scene, setScene] = useState<'demo' | 'likeness-test' | 'episode-pilot'>('demo')
+  const [sceneReady, setSceneReady] = useState(false)
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('scene')
     setScene(requested === 'likeness-test' || requested === 'episode-pilot' ? requested : 'demo')
+    setSceneReady(true)
   }, [])
   const manifest = useMemo(() => scene === 'likeness-test' ? createLikenessTestScene() : scene === 'episode-pilot' ? createEpisodePilotScene() : createDemoScene(), [scene])
   const playback = usePlayback(manifest)
@@ -71,12 +73,12 @@ export default function Studio() {
   }, [])
 
   useEffect(() => {
-    if (!autoStarted) {
+    if (sceneReady && !autoStarted) {
       setAutoStarted(true)
       const timer = setTimeout(() => playback.play(), 500)
       return () => clearTimeout(timer)
     }
-  }, [autoStarted, playback])
+  }, [autoStarted, playback, sceneReady])
 
   useEffect(() => {
     const interval = setInterval(() => {
