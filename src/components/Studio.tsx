@@ -1,11 +1,18 @@
 'use client'
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, type ChangeEvent, type InputHTMLAttributes } from 'react'
 import { createDemoScene } from '@/lib/demo-scene'
 import { createLikenessTestScene } from '@/lib/likeness-test-scene'
+import { createEpisodePilotScene, DIRECTOR_STORAGE_KEY, makePilotDraft, readDirectorDraft, sameDirectorDialogue, type DirectorDraft } from '@/lib/episode-pilot-scene'
 import { usePlayback } from '@/hooks/usePlayback'
 import { useRecording } from '@/hooks/useRecording'
+import { useEpisodeAudioBus } from '@/hooks/useEpisodeAudioBus'
+import { useEpisodeVoice } from '@/hooks/useEpisodeVoice'
+import { makeEpisodeSrt } from '@/lib/episode-captions'
+import { fitEpisodeToAudio } from '@/lib/episode-audio-timing'
+import { clearStoredPrivateVoicePack, mapPrivateVoiceFiles, measurePrivateVoicePack, persistPrivateVoicePack, restorePrivateVoicePack, revokePrivateVoicePack, PrivateVoicePack } from '@/lib/private-voice-pack'
 import { DirectorFrame } from '@/lib/performance-director'
 import Stage from './Stage'
+import EpisodeDirector from './EpisodeDirector'
 import Timeline from './Timeline'
 import Teleprompter from './Teleprompter'
 import DirectorPanel from './DirectorPanel'
@@ -37,21 +44,141 @@ function useBreakpoint() {
 }
 
 export default function Studio() {
-  const [showLikenessScene, setShowLikenessScene] = useState(false)
+  const [scene, setScene] = useState<'demo' | 'likeness-test' | 'episode-pilot'>('demo')
+  const [sceneReady, setSceneReady] = useState(false)
+  const [directorDraft, setDirectorDraft] = useState(makePilotDraft)
+  const [directorOpen, setDirectorOpen] = useState(false)
+  const [draftNotice, setDraftNotice] = useState('')
   useEffect(() => {
-    setShowLikenessScene(new URLSearchParams(window.location.search).get('scene') === 'likeness-test')
+    const requested = new URLSearchParams(window.location.search).get('scene')
+    setScene(requested === 'likeness-test' || requested === 'episode-pilot' ? requested : 'demo')
+    if (requested === 'episode-pilot') {
+      try {
+        const raw = localStorage.getItem(DIRECTOR_STORAGE_KEY)
+        if (raw) setDirectorDraft(readDirectorDraft(JSON.parse(raw)))
+      } catch {
+        setDraftNotice('The saved draft could not be opened. The sample episode is loaded.')
+      }
+    }
+    setSceneReady(true)
   }, [])
-  const manifest = useMemo(() => showLikenessScene ? createLikenessTestScene() : createDemoScene(), [showLikenessScene])
-  const playback = usePlayback(manifest)
+  const [privateVoicePack, setPrivateVoicePack] = useState<(PrivateVoicePack & { durations: Record<string, number> }) | null>(null)
+  const [importingVoice, setImportingVoice] = useState(false)
+  const [restoringVoice, setRestoringVoice] = useState(false)
+  const [voiceStorageStatus, setVoiceStorageStatus] = useState<'none' | 'restored' | 'saved' | 'session-only'>('none')
+  const importingVoiceRef = useRef(false)
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+  const sourceManifest = useMemo(() => scene === 'likeness-test' ? createLikenessTestScene() : scene === 'episode-pilot' ? createEpisodePilotScene(directorDraft) : createDemoScene(), [scene, directorDraft])
+  const manifest = useMemo(() => scene === 'episode-pilot' && privateVoicePack
+    ? fitEpisodeToAudio(sourceManifest, privateVoicePack.durations) : sourceManifest,
+  [scene, sourceManifest, privateVoicePack])
   const stageCanvasRef = useRef<HTMLCanvasElement>(null)
   const recording = useRecording(stageCanvasRef)
+  const [showPreview, setShowPreview] = useState(false)
+  const [takeCaptions, setTakeCaptions] = useState<{ title: string; srt: string } | null>(null)
+  const episodeCaptureActive = useRef(false)
+  const episodeBus = useEpisodeAudioBus()
+  const finishEpisode = useCallback(() => {
+    if (!episodeCaptureActive.current) return
+    episodeCaptureActive.current = false
+    recording.stopRecording()
+    episodeBus.stopEpisodeTrack()
+    setShowPreview(true)
+  }, [recording.stopRecording, episodeBus.stopEpisodeTrack])
+  const playback = usePlayback(manifest, finishEpisode)
+  const episodeStarting = useRef(false)
+  const [episodeError, setEpisodeError] = useState('')
   const stageContainerRef = useRef<HTMLDivElement>(null)
   const [stageDims, setStageDims] = useState({ width: 960, height: 540 })
   const [autoStarted, setAutoStarted] = useState(false)
   const [sessionStart] = useState(() => Date.now())
   const [sessionElapsed, setSessionElapsed] = useState(0)
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>('stage')
+  const [voiceEnabled, setVoiceEnabled] = useState(true)
+  const [voiceMode, setVoiceMode] = useState<'private-local' | 'browser-fallback' | 'silent'>('silent')
+  const voiceInputRef = useRef<HTMLInputElement>(null)
   const bp = useBreakpoint()
+
+  useEffect(() => () => revokePrivateVoicePack(privateVoicePack), [privateVoicePack])
+
+  useEffect(() => {
+    if (!sceneReady || scene !== 'episode-pilot') return
+    let cancelled = false
+    setRestoringVoice(true)
+    restorePrivateVoicePack(sourceManifest.turns).then(async restored => {
+      if (cancelled || !restored) return
+      try {
+        const durations = await measurePrivateVoicePack(restored)
+        if (cancelled) {
+          revokePrivateVoicePack(restored)
+          return
+        }
+        setPrivateVoicePack({ ...restored, durations })
+        setVoiceStorageStatus('restored')
+      } catch {
+        revokePrivateVoicePack(restored)
+      }
+    }).catch(() => {
+      // A browser without IndexedDB simply falls back to the import button.
+    }).finally(() => {
+      if (!cancelled) setRestoringVoice(false)
+    })
+    return () => { cancelled = true }
+  }, [scene, sceneReady, sourceManifest])
+
+  const importPrivateVoicePack = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? [])
+      .filter(file => /\.(wav|mp3|ogg|webm|m4a)$/i.test(file.name))
+    event.target.value = ''
+    if (importingVoiceRef.current || episodeStarting.current || recording.takeState === 'recording') return
+    const next = mapPrivateVoiceFiles(files, sourceManifest.turns)
+    if (!next.count) {
+      setEpisodeError('No matching episode audio files were found. The previous pack was kept.')
+      return
+    }
+    importingVoiceRef.current = true
+    setImportingVoice(true)
+    setEpisodeError('')
+    playback.pause()
+    try {
+      const durations = await measurePrivateVoicePack(next)
+      if (!mounted.current) { revokePrivateVoicePack(next); return }
+      playback.pause()
+      playback.seek(0)
+      try {
+        await persistPrivateVoicePack(next)
+        setVoiceStorageStatus('saved')
+      } catch {
+        setVoiceStorageStatus('session-only')
+        setEpisodeError('Audio loaded for this session. Browser storage was unavailable, so re-import it on another visit.')
+      }
+      setPrivateVoicePack({ ...next, durations })
+    } catch {
+      revokePrivateVoicePack(next)
+      if (mounted.current) setEpisodeError('One or more audio files could not be read. The previous pack was kept.')
+    } finally {
+      importingVoiceRef.current = false
+      if (mounted.current) setImportingVoice(false)
+    }
+  }
+
+  const clearPrivateVoicePack = async () => {
+    if (isRecording || importingVoiceRef.current || restoringVoice) return
+    try {
+      await clearStoredPrivateVoicePack()
+      playback.pause()
+      playback.seek(0)
+      setPrivateVoicePack(null)
+      setVoiceStorageStatus('none')
+      setEpisodeError('Private local audio cleared. Import it again whenever you are ready.')
+    } catch {
+      setEpisodeError('The local audio could not be cleared in this browser.')
+    }
+  }
 
   useEffect(() => {
     const el = stageContainerRef.current
@@ -67,12 +194,14 @@ export default function Studio() {
   }, [])
 
   useEffect(() => {
-    if (!autoStarted) {
-      setAutoStarted(true)
-      const timer = setTimeout(() => playback.play(), 500)
+    if (sceneReady && !autoStarted && scene !== 'episode-pilot') {
+      const timer = setTimeout(() => {
+        setAutoStarted(true)
+        playback.play()
+      }, 500)
       return () => clearTimeout(timer)
     }
-  }, [autoStarted, playback])
+  }, [autoStarted, playback, sceneReady, scene])
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -87,9 +216,21 @@ export default function Studio() {
   const currentCamera = playback.frame?.camera ?? 'wide'
   const isRecording = recording.takeState === 'recording'
   const sessionStatus = isRecording ? 'RECORDING' : playback.isPlaying ? 'PLAYBACK' : 'IDLE'
+  useEpisodeVoice({
+    enabled: scene === 'episode-pilot' && voiceEnabled && !isRecording,
+    isPlaying: playback.isPlaying,
+    turnIndex: playback.currentTurnIndex,
+    turnId: currentTurn?.id,
+    speaker: currentTurn?.speaker,
+    text: currentTurn?.text,
+    localAudio: currentTurn ? privateVoicePack?.files[currentTurn.id] : undefined,
+    onMode: setVoiceMode,
+    routeAudio: episodeBus.route,
+    allowFallback: !isRecording,
+  })
 
   const liveFrame: DirectorFrame | null = useMemo(() => {
-    if (!isRecording || !playback.frame) return playback.frame
+    if (scene === 'episode-pilot' || !isRecording || !playback.frame) return playback.frame
     const frame = { ...playback.frame }
     const tiff = { ...frame.tiff }
     tiff.isSpeaking = true
@@ -97,9 +238,81 @@ export default function Studio() {
     tiff.visemeWeight = recording.lipSync.weight
     frame.tiff = tiff
     return frame
-  }, [playback.frame, isRecording, recording.lipSync])
+  }, [scene, playback.frame, isRecording, recording.lipSync])
 
-  const [showPreview, setShowPreview] = useState(false)
+  const startEpisodePlayback = async (restart: boolean) => {
+    if (importingVoiceRef.current) return
+    setEpisodeError('')
+    if (scene === 'episode-pilot') {
+      try { await episodeBus.unlock() } catch {
+        setEpisodeError('Local audio could not start in this browser.')
+        return
+      }
+    }
+    if (restart) playback.restart()
+    else playback.play()
+  }
+
+  const handleRecord = async () => {
+    if (scene !== 'episode-pilot') { await recording.startRecording(); return }
+    if (episodeStarting.current || importingVoiceRef.current) return
+    if (!voiceEnabled || privateVoicePack?.count !== manifest.turns.length) {
+      setEpisodeError('Turn on episode voices and import audio for all lines before recording. Browser rehearsal voices are not included in exports.')
+      return
+    }
+    episodeStarting.current = true
+    setEpisodeError('')
+    playback.pause()
+    try {
+      const bus = await episodeBus.unlock()
+      const startMix = await episodeBus.prepareEpisodeTrack(manifest.turns.map(turn => ({
+        url: privateVoicePack.files[turn.id],
+        startTime: turn.startTime,
+        endTime: turn.startTime + turn.duration,
+      })), manifest.totalDuration)
+      if (await recording.startRecording(bus.output.stream.getAudioTracks()[0])) {
+        episodeCaptureActive.current = true
+        setTakeCaptions({ title: manifest.title, srt: makeEpisodeSrt(manifest) })
+        setShowPreview(false)
+        startMix()
+        playback.restart()
+      }
+      else setEpisodeError('This browser could not start an episode recording.')
+    } catch {
+      episodeCaptureActive.current = false
+      recording.stopRecording()
+      episodeBus.stopEpisodeTrack()
+      setEpisodeError('The local episode audio could not start. Make sure all files play and the pilot is under five minutes.')
+    } finally { episodeStarting.current = false }
+  }
+
+  const applyDirectorDraft = (draft: DirectorDraft) => {
+    if (recording.takeState === 'recording' || importingVoiceRef.current || episodeStarting.current) return
+    playback.pause()
+    playback.seek(0)
+    setShowPreview(false)
+    setEpisodeError('')
+    const changed = !sameDirectorDialogue(directorDraft, draft)
+    if (changed) {
+      setPrivateVoicePack(null)
+      setVoiceStorageStatus('none')
+      setTakeCaptions(null)
+      // Never leave a take made for the old dialogue available under the new rundown.
+      recording.retake()
+      void clearStoredPrivateVoicePack()
+    }
+    setDirectorDraft(draft)
+    setDirectorOpen(false)
+    setMobilePanel('stage')
+    const message = changed ? 'Episode applied. Import fresh voice files for the updated dialogue before recording.' : 'Episode applied to the stage.'
+    try {
+      localStorage.setItem(DIRECTOR_STORAGE_KEY, JSON.stringify(draft))
+      setDraftNotice(message + ' Draft saved in this browser.')
+    } catch {
+      setDraftNotice(message + ' Browser storage is unavailable; use Save draft file to keep a copy.')
+    }
+  }
+
   const handleListen = useCallback(() => {
     if (recording.audioUrl) setShowPreview(true)
   }, [recording.audioUrl])
@@ -116,6 +329,19 @@ export default function Studio() {
     anchor.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }, [recording.audioBlob])
+
+  const downloadCaptions = () => {
+    if (!takeCaptions) return
+    const key = takeCaptions.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'upfront-360'
+    const url = URL.createObjectURL(new Blob([takeCaptions.srt], { type: 'application/x-subrip' }))
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `${key}.srt`
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 
   const isMobile = bp === 'mobile'
   const isTablet = bp === 'tablet'
@@ -148,13 +374,58 @@ export default function Studio() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          {scene === 'episode-pilot' && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={isRecording || importingVoice || restoringVoice}
+                onClick={() => setVoiceEnabled(value => !value)}
+                className="px-2 py-1 rounded border border-studio-border text-[9px] font-bold tracking-wider text-studio-accent"
+                aria-pressed={voiceEnabled}
+              >
+                {voiceEnabled ? (privateVoicePack ? 'PRIVATE VOICE ON' : 'AI VOICE ON') : 'AI VOICE OFF'}
+              </button>
+              <button
+                type="button"
+                disabled={isRecording || importingVoice || restoringVoice}
+                onClick={() => voiceInputRef.current?.click()}
+                className="px-2 py-1 rounded border border-studio-border text-[9px] font-bold tracking-wider text-studio-muted hover:text-studio-text"
+                title="Import a locally rendered private voice pack. Files stay in this browser."
+              >
+                {restoringVoice ? 'RESTORING…' : importingVoice ? 'CHECKING AUDIO…' : privateVoicePack ? `${privateVoicePack.count}/${manifest.turns.length} LOCAL` : 'IMPORT LOCAL'}
+              </button>
+              {privateVoicePack && (
+                <button
+                  type="button"
+                  disabled={isRecording || importingVoice || restoringVoice}
+                  onClick={() => { void clearPrivateVoicePack() }}
+                  className="px-2 py-1 rounded border border-studio-border text-[9px] font-bold tracking-wider text-studio-muted hover:text-red-300"
+                  title="Remove the private voice pack from this browser"
+                >
+                  CLEAR
+                </button>
+              )}
+              <input
+                ref={voiceInputRef}
+                type="file"
+                accept="audio/*"
+                multiple
+                // Chrome-only directory selection is progressive enhancement;
+                // the same picker also accepts a batch of individual WAV files.
+                {...({ webkitdirectory: '', directory: '' } as InputHTMLAttributes<HTMLInputElement>)}
+                onChange={importPrivateVoicePack}
+                className="hidden"
+                aria-label="Import private local voice pack"
+              />
+            </div>
+          )}
           {!isMobile && (
             <div className="text-right">
               <div className="text-[10px] text-studio-muted truncate max-w-32">
                 {manifest.subtitle}
               </div>
               <div className="text-[9px] text-studio-muted/60">
-                {manifest.turns.length} turns
+                {manifest.turns.length} turns{scene === 'episode-pilot' ? ` · ${voiceMode === 'private-local' ? 'LOCAL VOICE' : voiceMode === 'browser-fallback' ? 'BROWSER FALLBACK' : 'VOICE OFF'}${voiceStorageStatus === 'restored' ? ' · RESTORED' : voiceStorageStatus === 'saved' ? ' · SAVED HERE' : ''}` : ''}
               </div>
             </div>
           )}
@@ -176,8 +447,34 @@ export default function Studio() {
         </div>
       </header>
 
+      {scene === 'episode-pilot' && !directorOpen && (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-studio-border px-3 py-2">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{manifest.title}</p>
+            {draftNotice && <p role="status" className="mt-0.5 text-[11px] leading-snug text-studio-muted">{draftNotice}</p>}
+          </div>
+          <button type="button"
+            disabled={isRecording || importingVoice}
+            className="rounded-md border border-studio-accent/40 bg-studio-accent/15 px-3 py-2 text-xs font-semibold text-studio-accent disabled:opacity-40"
+            onClick={() => {
+              if (episodeStarting.current || importingVoiceRef.current) return
+              playback.pause()
+              setDirectorOpen(true)
+            }}>Edit episode</button>
+          <button type="button"
+            disabled={!takeCaptions || !recording.audioBlob || isRecording}
+            onClick={downloadCaptions}
+            title="Download editable captions for the recorded take"
+            className="rounded-md border border-studio-border px-3 py-2 text-xs text-studio-text disabled:opacity-40">Download captions</button>
+        </div>
+      )}
+
+      {directorOpen && <div className="mx-auto flex w-full max-w-5xl flex-1 min-h-0 p-2 sm:p-3">
+        <EpisodeDirector initial={directorDraft} onApply={applyDirectorDraft} onClose={() => setDirectorOpen(false)} />
+      </div>}
+
       {/* Mobile panel tabs */}
-      {isMobile && (
+      {isMobile && !directorOpen && (
         <div className="flex border-b border-studio-border shrink-0 bg-[#0e0e16]">
           {(['stage', 'script', 'director'] as MobilePanel[]).map(panel => (
             <button
@@ -196,7 +493,7 @@ export default function Studio() {
       )}
 
       {/* Main content */}
-      <div className={`flex-1 flex min-h-0 ${isMobile ? 'flex-col' : ''}`}>
+      <div className={`${directorOpen ? 'hidden' : 'flex'} flex-1 min-h-0 ${isMobile ? 'flex-col' : ''}`}>
         {/* Left: Script — hidden on mobile unless selected, hidden on tablet */}
         {!isMobile && !isTablet && (
           <div className="studio-script-panel w-60 shrink-0 p-1.5 overflow-hidden flex flex-col">
@@ -316,20 +613,36 @@ export default function Studio() {
               </div>
             </div>
 
+            {episodeError && <p role="alert" className="p-2 text-sm text-red-300">{episodeError}</p>}
+
             {/* Controls */}
+            {recording.recordingError && (
+              <p role="alert" className="px-3 py-2 text-sm text-red-300">
+                {recording.recordingError}
+              </p>
+            )}
             <Controls
               isPlaying={playback.isPlaying}
               takeState={recording.takeState}
-              onPlay={playback.play}
+              transportLocked={scene === 'episode-pilot' && isRecording}
+              onPlay={() => { void startEpisodePlayback(false) }}
               onPause={playback.pause}
-              onRestart={playback.restart}
-              onRecord={recording.startRecording}
-              onStopRecording={recording.stopRecording}
+              onRestart={() => { void startEpisodePlayback(true) }}
+              onRecord={() => { void handleRecord() }}
+              onStopRecording={() => {
+                if (scene === 'episode-pilot') {
+                  episodeCaptureActive.current = false
+                  setTakeCaptions(null)
+                  playback.pause()
+                  episodeBus.stopEpisodeTrack()
+                }
+                recording.stopRecording()
+              }}
               onListen={handleListen}
               onDownload={handleDownload}
               onKeep={recording.keepTake}
-              onRetake={() => { setShowPreview(false); recording.retake() }}
-              onDelete={() => { setShowPreview(false); recording.deleteTake() }}
+              onRetake={() => { setShowPreview(false); setTakeCaptions(null); recording.retake() }}
+              onDelete={() => { setShowPreview(false); setTakeCaptions(null); recording.deleteTake() }}
               audioLevels={recording.audioLevels}
               compact={isMobile}
             />
@@ -339,6 +652,7 @@ export default function Studio() {
               manifest={manifest}
               currentTime={playback.currentTime}
               currentTurnIndex={playback.currentTurnIndex}
+              seekDisabled={scene === 'episode-pilot' && isRecording}
               onSeek={playback.seek}
               compact={isMobile}
             />

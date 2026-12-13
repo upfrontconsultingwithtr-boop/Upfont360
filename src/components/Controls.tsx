@@ -16,6 +16,7 @@ interface ControlsProps {
   onRetake: () => void
   onDelete: () => void
   audioLevels: number[]
+  transportLocked?: boolean
   compact?: boolean
 }
 
@@ -44,6 +45,7 @@ export default function Controls({
   onRetake,
   onDelete,
   audioLevels,
+  transportLocked = false,
   compact = false,
 }: ControlsProps) {
   const [takeCount, setTakeCount] = useState(1)
@@ -76,7 +78,8 @@ export default function Controls({
           <button
             onClick={onRestart}
             className={`transport-btn ${btnSize} bg-white/5 hover:bg-white/10 text-studio-muted hover:text-studio-text`}
-            title="Restart"
+            disabled={transportLocked}
+              title="Restart"
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
               <rect x="1" y="2" width="2" height="10" />
@@ -88,6 +91,7 @@ export default function Controls({
             <button
               onClick={onPause}
               className={`transport-btn ${bigBtnSize} bg-studio-accent/20 hover:bg-studio-accent/30 text-studio-accent border-studio-accent/30`}
+              disabled={transportLocked}
               title="Pause"
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
@@ -99,6 +103,7 @@ export default function Controls({
             <button
               onClick={onPlay}
               className={`transport-btn ${bigBtnSize} bg-studio-accent/20 hover:bg-studio-accent/30 text-studio-accent border-studio-accent/30`}
+              disabled={transportLocked}
               title="Play"
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">

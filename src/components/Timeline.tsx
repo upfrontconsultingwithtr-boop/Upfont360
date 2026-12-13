@@ -6,6 +6,7 @@ interface TimelineProps {
   currentTime: number
   currentTurnIndex: number
   onSeek: (time: number) => void
+  seekDisabled?: boolean
   compact?: boolean
 }
 
@@ -25,7 +26,7 @@ function formatTimeShort(ms: number): string {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`
 }
 
-export default function Timeline({ manifest, currentTime, currentTurnIndex, onSeek, compact = false }: TimelineProps) {
+export default function Timeline({ manifest, currentTime, currentTurnIndex, onSeek, seekDisabled = false, compact = false }: TimelineProps) {
   const totalDuration = manifest.totalDuration
   const progress = (currentTime / totalDuration) * 100
 
@@ -61,8 +62,9 @@ export default function Timeline({ manifest, currentTime, currentTurnIndex, onSe
       </div>
 
       <div
-        className="relative cursor-pointer select-none"
+        className={`relative select-none ${seekDisabled ? '' : 'cursor-pointer'}`}
         onClick={(e) => {
+          if (seekDisabled) return
           const rect = e.currentTarget.getBoundingClientRect()
           const x = (e.clientX - rect.left - labelPx) / (rect.width - labelPx)
           onSeek(Math.max(0, Math.min(1, x)) * totalDuration)

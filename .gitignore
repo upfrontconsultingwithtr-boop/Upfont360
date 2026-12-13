@@ -8,3 +8,7 @@ next-env.d.ts
 .env.production.local
 .DS_Store
 .netlify/
+# Private voice packs and model/reference caches never belong in source control.
+private-voice-packs/
+.voice-venv/
+tools/local-voice-config.json
