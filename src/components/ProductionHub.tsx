@@ -43,7 +43,41 @@ function PageFrame({ active, children, title, intro }: { active: HubPageId; chil
 }
 
 function HomePage() {
-  return <main className="hub-page"><HubNav active="home" /><HubTelemetry /><section className="hub-hero"><div><p className="hub-kicker">THE SHOW CONTROL ROOM</p><h1>Where every conversation<br /><em>becomes a world.</em></h1><p className="hub-hero-copy">Build scripted episodes with approved local host audio, record with your counterpart, plan guest appearances, and direct every beat from one cinematic production hub.</p><div className="hub-actions"><a className="hub-primary" href="/?page=dual-ai">Launch Dual AI Studio <span>→</span></a><a className="hub-secondary" href="/production/director">Open Director Editor</a></div></div><div className="hub-orbit" aria-hidden="true"><div className="orbit-core">LIVE<br /><strong>ON AIR</strong></div><span className="orbit-chip chip-one">AI EPISODES</span><span className="orbit-chip chip-two">GUESTS</span><span className="orbit-chip chip-three">TOPICS</span></div></section><section className="hub-section"><div className="hub-section-head"><p className="hub-kicker">YOUR PRODUCTION LANES</p><h2>Pick the room you need.</h2></div><div className="hub-card-grid">{HUB_PAGES.slice(1).map((page, index) => <a className="hub-card" href={pageHref(page.id)} key={page.id}><span className="hub-card-index">0{index + 1}</span><h3>{page.label}</h3><p>{page.id === 'episodes' ? 'Private pilots, finished episode files, and saved takes.' : page.id === 'dual-ai' ? 'Stage both host performances from the script and approved local audio.' : page.id === 'host-record' ? 'You or Reco perform while your AI counterpart stays in frame.' : page.id === 'live-avatar' ? 'Read from the script while the on-set host portrait responds to your mic.' : page.id === 'guests' ? 'Plan guest appearances, track consent, and capture clips locally.' : page.id === 'director' ? 'Meticulous control over dialogue, camera, mood, pacing, and captions.' : page.id === 'digital-twin' ? 'Store, preview, download, and remove private media references locally.' : 'Verify sources, shape a scene, and send the outline to Director Editor.'}</p><span className="hub-card-arrow">↗</span></a>)}</div></section></main>
+  return (
+    <main className="hub-page">
+      <HubNav active="home" />
+      <HubTelemetry />
+      <section className="hub-hero hub-hero-hosts" aria-labelledby="home-hero-title">
+        <div className="hub-hero-story">
+          <p className="hub-kicker">TWO PERSPECTIVES · ONE CONVERSATION</p>
+          <h1 id="home-hero-title">Tiff &amp; Reco.<br /><em>Real life. Real talk.</em></h1>
+          <p className="hub-hero-copy">We bring a little boldness, a lot of heart, and two honest perspectives to the table. This is our creative control room for shaping scripts, recording, planning guest appearances, and directing every beat of a show.</p>
+          <div className="hub-actions">
+            <a className="hub-primary" href="/?page=dual-ai">Step into the studio <span>→</span></a>
+            <a className="hub-secondary" href="#production-rooms">Explore the rooms</a>
+          </div>
+          <p className="hub-host-note">STEADY COURSE. STRONG SYSTEMS. <span>Always Tiff &amp; Reco.</span></p>
+        </div>
+        <figure className="hub-host-portrait">
+          <div className="hub-host-image-wrap">
+            <img src="/tiff-reco-v5.png" alt="Tiff and Reco smiling together in their signature teal-and-gold studio style" fetchPriority="high" />
+            <span className="hub-host-image-label">THE PEOPLE BEHIND THE PERSPECTIVES</span>
+          </div>
+          <figcaption>
+            <span className="hub-host-tagline">REAL NEWS. REAL PERSPECTIVES. REAL PEOPLE.</span>
+            <span className="hub-host-show">UPFRONT 360° <span aria-hidden="true">✦</span></span>
+          </figcaption>
+        </figure>
+      </section>
+      <section className="hub-section" id="production-rooms">
+        <div className="hub-section-head">
+          <p className="hub-kicker">YOUR PRODUCTION LANES</p>
+          <h2>Pick the room you need.</h2>
+        </div>
+        <div className="hub-card-grid">{HUB_PAGES.slice(1).map((page, index) => <a className="hub-card" href={pageHref(page.id)} key={page.id}><span className="hub-card-index">0{index + 1}</span><h3>{page.label}</h3><p>{page.id === 'episodes' ? 'Private pilots, finished episode files, and saved takes.' : page.id === 'dual-ai' ? 'Stage both host performances from the script and approved local audio.' : page.id === 'host-record' ? 'You or Reco perform while your AI counterpart stays in frame.' : page.id === 'live-avatar' ? 'Read from the script while the on-set host portrait responds to your mic.' : page.id === 'guests' ? 'Plan guest appearances, track consent, and capture clips locally.' : page.id === 'director' ? 'Meticulous control over dialogue, camera, mood, pacing, and captions.' : page.id === 'digital-twin' ? 'Store, preview, download, and remove private media references locally.' : 'Verify sources, shape a scene, and send the outline to Director Editor.'}</p><span className="hub-card-arrow">↗</span></a>)}</div>
+      </section>
+    </main>
+  )
 }
 
 function EpisodesPage() {
