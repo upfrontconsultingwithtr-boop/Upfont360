@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { TakeState } from '@/lib/types'
 
 interface ControlsProps {
+  starting: boolean
   isPlaying: boolean
   takeState: TakeState
   onPlay: () => void
@@ -31,6 +32,7 @@ function getRecordingStatus(takeState: TakeState): { text: string; color: string
 }
 
 export default function Controls({
+  starting,
   isPlaying,
   takeState,
   onPlay,
@@ -120,6 +122,7 @@ export default function Controls({
           ) : takeState === 'empty' ? (
             <button
               onClick={onRecord}
+              disabled={starting}
               className={`transport-btn ${bigBtnSize} bg-red-500/15 hover:bg-red-500/25 text-red-400 border-red-500/20`}
               title="Record"
             >

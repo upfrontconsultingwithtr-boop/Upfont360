@@ -316,7 +316,10 @@ export default function Studio() {
             </div>
 
             {/* Controls */}
+            {recording.error && <p role="alert" className="px-2 text-xs text-red-300">{recording.error}</p>}
+            {recording.starting && <p role="status" className="px-2 text-xs text-studio-accent">Waiting for microphone and video…</p>}
             <Controls
+              starting={recording.starting}
               isPlaying={playback.isPlaying}
               takeState={recording.takeState}
               onPlay={playback.play}

@@ -32,6 +32,9 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   const startTimeRef = useRef<number>(0)
   const lipSyncEngineRef = useRef<VoiceLipSyncEngine>(new VoiceLipSyncEngine())
   const isRecordingRef = useRef<boolean>(false)
+  const [starting, setStarting] = useState(false)
+  const [error, setError] = useState('')
+  const mounted = useRef(true)
 
   const updateLevels = useCallback(() => {
     if (!analyserRef.current) return
@@ -71,8 +74,13 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
     // Prevent double-start
     if (isRecordingRef.current) return
     isRecordingRef.current = true
+    setStarting(true)
+    setError('')
 
     try {
+      if (!canvasRef?.current?.captureStream || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        throw new DOMException('Video recording unavailable', 'NotSupportedError')
+      }
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
@@ -81,6 +89,10 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
           sampleRate: 48000,
         },
       })
+      if (!mounted.current) {
+        stream.getTracks().forEach(track => track.stop())
+        return
+      }
       streamRef.current = stream
 
       const audioCtx = new AudioContext({ sampleRate: 48000 })
@@ -91,6 +103,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
         await audioCtx.resume()
       }
 
+      if (!mounted.current) return
       const source = audioCtx.createMediaStreamSource(stream)
       const analyser = audioCtx.createAnalyser()
       analyser.fftSize = 64
@@ -104,17 +117,17 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
       source.connect(mixedAudio)
       const canvasStream = canvasRef?.current?.captureStream(30)
 
-      if (!canvasStream || canvasStream.getVideoTracks().length === 0) {
-        console.warn('Canvas stream unavailable — recording audio only')
-      }
-
       const recordStream = new MediaStream([
         ...(canvasStream?.getVideoTracks() ?? []),
         ...mixedAudio.stream.getAudioTracks(),
       ])
       recordStreamRef.current = recordStream
+      if (!recordStream.getVideoTracks().some(track => track.readyState === 'live')) {
+        throw new DOMException('Missing stage video', 'NotSupportedError')
+      }
 
       await lipSyncEngineRef.current.connect(stream)
+      if (!mounted.current) return
 
       // Select the best available codec with bitrate targets for quality
       const mimeType = [
@@ -136,22 +149,13 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
         if (e.data.size > 0) chunksRef.current.push(e.data)
       }
 
-      recorder.onerror = (e) => {
-        console.error('MediaRecorder error:', e)
-        cleanupSession()
-        setState(s => ({
-          ...s,
-          takeState: 'empty',
-          audioLevels: new Array(32).fill(0),
-          lipSync: { viseme: 'rest', weight: 0, energy: 0 },
-        }))
-      }
+      recorder.onerror = () => setError('Recording was interrupted. Check the take before downloading.')
 
       recorder.onstop = () => {
-        isRecordingRef.current = false
+        if (!mounted.current) return
+        cleanupSession()
         if (chunksRef.current.length === 0) {
-          console.warn('No data captured during recording')
-          cleanupSession()
+          setError('No video was captured. Tap Record to try again.')
           setState(s => ({
             ...s,
             takeState: 'empty',
@@ -163,6 +167,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
 
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'video/webm' })
         const url = URL.createObjectURL(blob)
+        chunksRef.current = []
         setState(s => ({
           ...s,
           takeState: 'recorded',
@@ -171,15 +176,6 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
           audioLevels: new Array(32).fill(0),
           lipSync: { viseme: 'rest', weight: 0, energy: 0 },
         }))
-        // Don't call cleanupSession here — the stream tracks are stopped
-        // but we keep the blob/url for playback. Only release the recording
-        // session's live resources.
-        recordStream.getTracks().forEach(track => track.stop())
-        if (audioCtx.state !== 'closed') void audioCtx.close()
-        recordStreamRef.current = null
-        audioContextRef.current = null
-        analyserRef.current = null
-        mediaRecorderRef.current = null
       }
 
       mediaRecorderRef.current = recorder
@@ -188,7 +184,13 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
       setState(s => ({ ...s, takeState: 'recording', duration: 0 }))
       rafRef.current = requestAnimationFrame(updateLevels)
     } catch (err) {
-      console.error('Recording failed to start:', err)
+      if (!mounted.current) return
+      const name = err instanceof DOMException ? err.name : ''
+      setError(name === 'NotAllowedError'
+        ? 'Microphone blocked. Allow microphone access in site settings, then tap Record again.'
+        : name === 'NotSupportedError'
+          ? 'Video recording unavailable. Open the studio over HTTPS in a supported browser and retry.'
+          : 'Recording could not start. Check your microphone connection and try again.')
       isRecordingRef.current = false
       cleanupSession()
       setState(s => ({
@@ -197,8 +199,10 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
         audioLevels: new Array(32).fill(0),
         lipSync: { viseme: 'rest', weight: 0, energy: 0 },
       }))
+    } finally {
+      if (mounted.current) setStarting(false)
     }
-  }, [updateLevels, cleanupSession])
+  }, [canvasRef, updateLevels, cleanupSession])
 
   const stopRecording = useCallback(() => {
     if (mediaRecorderRef.current?.state === 'recording') {
@@ -207,7 +211,6 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
     streamRef.current?.getTracks().forEach(t => t.stop())
     streamRef.current = null
     cancelAnimationFrame(rafRef.current)
-    lipSyncEngineRef.current.disconnect()
   }, [])
 
   const keepTake = useCallback(() => {
@@ -215,7 +218,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   }, [])
 
   const retake = useCallback(() => {
-    if (state.audioUrl) URL.revokeObjectURL(state.audioUrl)
+    setError('')
     setState({
       takeState: 'empty',
       audioBlob: null,
@@ -227,7 +230,7 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
   }, [state.audioUrl])
 
   const deleteTake = useCallback(() => {
-    if (state.audioUrl) URL.revokeObjectURL(state.audioUrl)
+    setError('')
     setState({
       takeState: 'empty',
       audioBlob: null,
@@ -238,18 +241,23 @@ export function useRecording(canvasRef?: RefObject<HTMLCanvasElement>) {
     })
   }, [state.audioUrl])
 
-  // Clean up all resources on unmount
   useEffect(() => {
+    const url = state.audioUrl
+    return () => { if (url) URL.revokeObjectURL(url) }
+  }, [state.audioUrl])
+
+  useEffect(() => {
+    mounted.current = true
     return () => {
+      mounted.current = false
       cleanupSession()
-      // Also revoke any object URL to prevent memory leaks
-      if (state.audioUrl) URL.revokeObjectURL(state.audioUrl)
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [cleanupSession])
 
   return {
     ...state,
+    starting,
+    error,
     startRecording,
     stopRecording,
     keepTake,
