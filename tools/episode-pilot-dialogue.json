@@ -1,0 +1,12 @@
+[
+  { "speaker": "tiff", "text": "Welcome to Upfront 360. Reco, quick question." },
+  { "speaker": "tiff", "text": "If I say I had a rough day, what do you do first?" },
+  { "speaker": "reco", "text": "Well, the old me would have had a five point plan." },
+  { "speaker": "tiff", "text": "And a spreadsheet." },
+  { "speaker": "reco", "text": "With tabs. Color coded." },
+  { "speaker": "reco", "text": "Now I ask, do you want me to listen, or help you fix it?" },
+  { "speaker": "tiff", "text": "Sometimes I just want you to sit next to me and say, that was a lot." },
+  { "speaker": "reco", "text": "That was a lot. And I brought snacks." },
+  { "speaker": "tiff", "text": "See? That is a plan I can get behind." },
+  { "speaker": "reco", "text": "What about you? When you get home, what do you need first?" }
+]
