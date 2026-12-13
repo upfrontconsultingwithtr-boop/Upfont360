@@ -91,6 +91,46 @@ body {
 @media (max-width: 800px) { .hub-nav { align-items: flex-start; flex-wrap: wrap; } .hub-links { order: 3; flex-basis: 100%; justify-content: flex-start; } .hub-hero, .guest-builder { grid-template-columns: 1fr; } .hub-orbit { width: 230px; height: 230px; } .hub-card-grid { grid-template-columns: repeat(2, 1fr); } .topic-layout { grid-template-columns: 1fr; } .topic-list { grid-template-columns: repeat(2, 1fr); } .principles-strip > div, .topic-tools { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .hub-brand small, .hub-guest-pill { display: none; } .hub-card-grid { grid-template-columns: 1fr; } .hub-hero { min-height: auto; padding-top: 3rem; } .episode-feature { grid-template-columns: 1fr; } .episode-art { min-height: 180px; } .topic-list { grid-template-columns: 1fr; } }
 
+/* Futuristic command-surface pass: subtle enough for long sessions, alive enough to feel like a control room. */
+@keyframes hub-pulse { 0%, 100% { opacity: .5; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes hub-spin { to { transform: rotate(360deg); } }
+@keyframes hub-float { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -8px, 0); } }
+@keyframes hub-sheen { 0% { transform: translateX(-120%); } 45%, 100% { transform: translateX(120%); } }
+.hub-page { position: relative; isolation: isolate; background-color: #070910; background-image: linear-gradient(rgba(105,224,220,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(105,224,220,.025) 1px, transparent 1px), radial-gradient(circle at 80% 0%, rgba(58,166,174,.14), transparent 32%), radial-gradient(circle at 15% 100%, rgba(184,126,46,.1), transparent 34%); background-size: 48px 48px, 48px 48px, auto, auto; }
+.hub-page::before { position: fixed; z-index: -1; inset: 0; pointer-events: none; content: ''; background: linear-gradient(90deg, transparent 0, rgba(105,224,220,.04) 50%, transparent 100%); opacity: .6; }
+.hub-page::after { position: fixed; z-index: -1; inset: 0; pointer-events: none; content: ''; background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(255,255,255,.012) 4px); mix-blend-mode: screen; opacity: .45; }
+.hub-nav { box-shadow: 0 10px 34px rgba(0,0,0,.25), inset 0 -1px 0 rgba(105,224,220,.06); }
+.hub-brand-mark { animation: hub-pulse 2.8s ease-in-out infinite; }
+.hub-hero > div:first-child { animation: hub-float 7s ease-in-out infinite; }
+.hub-orbit { animation: hub-float 8s ease-in-out -2s infinite; }
+.hub-orbit::before { animation: hub-spin 26s linear infinite; }
+.hub-orbit::after { animation: hub-spin 18s linear reverse infinite; }
+.hub-card, .episode-feature, .topic-detail, .guest-form-copy, .guest-dropzone { position: relative; overflow: hidden; }
+.hub-card::after, .episode-feature::after, .topic-detail::after, .guest-form-copy::after, .guest-dropzone::after { position: absolute; top: 0; left: 0; width: 35%; height: 1px; content: ''; background: linear-gradient(90deg, transparent, rgba(105,224,220,.8), transparent); animation: hub-sheen 7s ease-in-out infinite; pointer-events: none; }
+.hub-card:nth-child(2)::after, .hub-card:nth-child(5)::after { animation-delay: -2.5s; }
+.hub-card:nth-child(3)::after, .hub-card:nth-child(6)::after { animation-delay: -5s; }
+.hub-card:hover { box-shadow: 0 16px 42px rgba(0,0,0,.26), 0 0 0 1px rgba(105,224,220,.1) inset; }
+.hub-page-heading { position: relative; }
+.hub-page-heading::after { position: absolute; right: clamp(1.25rem, 6vw, 5rem); bottom: 1.25rem; width: 110px; height: 2px; content: ''; background: linear-gradient(90deg, #69e0dc, transparent); box-shadow: 0 0 15px rgba(105,224,220,.8); }
+.hub-kicker::before { display: inline-block; width: 1.6rem; height: 1px; margin: 0 .45rem .2rem 0; content: ''; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.hub-primary, .hub-secondary { cursor: pointer; transition: transform .18s ease, box-shadow .18s ease, background .18s ease; }
+.hub-primary:hover, .hub-secondary:hover { transform: translateY(-2px); }
+.hub-primary:focus-visible, .hub-secondary:focus-visible, .hub-links a:focus-visible, .hub-card:focus-visible, .topic-list button:focus-visible { outline: 2px solid #69e0dc; outline-offset: 3px; }
+.source-entry { display: grid; gap: .65rem; margin: 1rem 0; }
+.source-entry label { display: grid; gap: .3rem; color: #aeb8c5; font-size: .68rem; }
+.source-entry input, .source-entry textarea { width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,.14); border-radius: .35rem; background: rgba(0,0,0,.26); color: #eef2f7; font: inherit; font-size: .75rem; padding: .6rem; transition: border-color .18s, box-shadow .18s; }
+.source-entry input:focus, .source-entry textarea:focus { border-color: rgba(105,224,220,.65); box-shadow: 0 0 0 3px rgba(105,224,220,.1); outline: none; }
+.source-entry textarea { resize: vertical; min-height: 4.4rem; }
+.source-gate-note { display: block; color: #d4a853; font-size: .65rem; line-height: 1.4; margin-top: .6rem; }
+.topic-brief:has(.source-entry input:valid) { border-color: rgba(212,168,83,.42); }
+.brief-status { display: inline-flex; align-items: center; gap: .4rem; }
+.brief-status::before { width: .42rem; height: .42rem; border-radius: 50%; content: ''; background: currentColor; box-shadow: 0 0 10px currentColor; }
+.topic-list button.selected .topic-dot { animation: hub-pulse 1.8s ease-in-out infinite; }
+.episode-art { position: relative; overflow: hidden; }
+.episode-art::before { position: absolute; inset: -40%; content: ''; background: conic-gradient(from 40deg, transparent, rgba(105,224,220,.22), transparent 28%); animation: hub-spin 12s linear infinite; }
+.episode-art > * { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .hub-brand-mark, .hub-hero > div:first-child, .hub-orbit, .hub-orbit::before, .hub-orbit::after, .hub-card::after, .episode-feature::after, .topic-detail::after, .guest-form-copy::after, .guest-dropzone::after, .topic-list button.selected .topic-dot, .episode-art::before { animation: none; } }
+
 /* The stage is the product. Never let desktop utility rails crush it on a
    narrow viewport (including tablets reporting a desktop user agent). */
 @media (max-width: 1100px) {
