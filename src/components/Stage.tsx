@@ -573,7 +573,7 @@ export default function Stage({ frame, camera, width: inputWidth, height: inputH
 
   useEffect(() => {
     const image = new Image()
-    image.src = '/tiff-reco-v5.png'
+    image.src = '/tiff-reco-fullbody.webp'
     image.onload = () => {
       portraitImageRef.current = image
       setPortraitReady(true)
@@ -612,6 +612,10 @@ export default function Stage({ frame, camera, width: inputWidth, height: inputH
     if (directPortrait) {
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.drawImage(directPortrait, 0, 0, width, height)
+      drawNewsDesk(ctx, width, height)
+      drawDeskProps(ctx, width, height)
+      drawDeskMicrophones(ctx, width, height)
+      drawTallyLight(ctx, width, height, isRecording, timeRef.current)
       return
     }
 
@@ -678,17 +682,8 @@ export default function Stage({ frame, camera, width: inputWidth, height: inputH
         width={width}
         height={height}
         className="absolute inset-0 w-full h-full"
-        style={{ imageRendering: 'auto', opacity: 0 }}
+        style={{ imageRendering: 'auto' }}
       />
-      <div className="absolute overflow-hidden pointer-events-none" style={{ left: 0, top: 0, width: 960, height: 540, zIndex: 100 }}>
-        <img
-          src="/tiff-reco-v5.png"
-          alt="Tiff and Reco likeness hosts"
-          className="block"
-          style={{ width: 960, height: 540, objectFit: 'fill' }}
-          draggable={false}
-        />
-      </div>
     </div>
   )
 }
