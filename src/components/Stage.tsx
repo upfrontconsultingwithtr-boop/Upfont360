@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useEffect, type RefObject } from 'react'
+import { useRef, useEffect, useState, type RefObject } from 'react'
 import { CameraShot } from '@/lib/types'
 import { DirectorFrame } from '@/lib/performance-director'
 import { drawCharacter, createDefaultCharacterState } from '@/lib/character-rig'
@@ -563,13 +563,17 @@ export default function Stage({ frame, camera, width, height, isRecording = fals
   const internalCanvasRef = useRef<HTMLCanvasElement>(null)
   const canvasRef = forwardedCanvasRef ?? internalCanvasRef
   const portraitImageRef = useRef<HTMLImageElement | null>(null)
+  const [, setPortraitReady] = useState(false)
   const cameraRef = useRef<CameraTransform>({ x: 0, y: 0, scale: 1 })
   const timeRef = useRef(0)
 
   useEffect(() => {
     const image = new Image()
     image.src = '/tiff-reco-v5.png'
-    image.onload = () => { portraitImageRef.current = image }
+    image.onload = () => {
+      portraitImageRef.current = image
+      setPortraitReady(true)
+    }
   }, [])
 
   useEffect(() => {
@@ -612,18 +616,24 @@ export default function Stage({ frame, camera, width, height, isRecording = fals
     // vector rig remains as a safe fallback while the asset is loading.
     const portrait = portraitImageRef.current
     if (portrait) {
-      const portraitH = height * 0.86
-      const portraitW = portraitH * (portrait.width / portrait.height)
+      // The source is a wide, two-host portrait. Fit it to the stage first so
+      // both faces and upper bodies remain visible on every viewport. It is
+      // deliberately drawn after the old procedural set: this prevents the
+      // legacy skyline/branding layer from covering the likeness artwork.
+      const portraitW = width * 1.02
+      const portraitH = portraitW * (portrait.height / portrait.width)
       const portraitX = (width - portraitW) / 2
       ctx.save()
-      ctx.globalAlpha = 0.98
-      ctx.drawImage(portrait, portraitX, -height * 0.02, portraitW, portraitH)
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = 1
+      ctx.drawImage(portrait, portraitX, height * 0.015, portraitW, portraitH)
       ctx.restore()
-      // Restore the foreground desk and microphones over the portrait source
-      // so the likeness reads as part of the production set.
+      // Keep the production desk, props, microphones, and tally light in the
+      // foreground so the portrait reads as an actual broadcast set.
       drawNewsDesk(ctx, width, height)
       drawDeskProps(ctx, width, height)
       drawDeskMicrophones(ctx, width, height)
+      drawTallyLight(ctx, width, height, isRecording, timeRef.current)
     } else {
       const charScale = Math.min(width, height) * 0.0025
       const charY = height * 0.52
