@@ -27,4 +27,25 @@ export const EDITORIAL_PILOTS:Record<string,DirectorDraft>={
   ['reco','reflect','warm','I’d agree on a number we can both live with for a month, then look at what each person actually had left. No guessing, and no pretending checking in means the deal failed.'],
   ['tiff','close','warm','These are discussion numbers, not anybody’s prescription. The conversation I’d take home: What does each of us need left over to feel secure?'],
  ])},
+ hush:{version:1,title:'Hush Hush · Whose story is it?',lines:lines([
+  ['tiff','open','thoughtful','You get on the mic to tell the truth about what happened to you. Then you realize somebody else is in the story. Where does your truth end and their privacy start?'],
+  ['reco','debate','neutral','The easy answer is “keep it in the family.” But sometimes that’s exactly how people who got hurt are told to stay quiet. I don’t want privacy used as a gag order.'],
+  ['tiff','reflect','warm','Me neither. Let’s use a made-up example. If I grew up walking on eggshells, I can describe how that felt. I don’t have to name my cousin or tell the audience which house it was.'],
+  ['reco','question','thoughtful','What if everybody in your town will know who you mean, even without a name?'],
+  ['tiff','debate','concerned','Then changing the name isn’t enough. Cut the school, the date, the relationship. If telling it safely strips away what the story needs, maybe it’s not ready for the show.'],
+  ['reco','reflect','warm','Or maybe the story needs a different room. A therapist’s office and a podcast audience do not have the same job. That isn’t saying never speak. It’s asking who can actually help.'],
+  ['tiff','question','thoughtful','If we were asking a guest about this, I’d want the boundaries before we hit Record. What can we use? What should stay out? Can you pause us without having to explain why?'],
+  ['reco','close','warm','There’s a difference between telling the truth and making sure everybody knows who you’re talking about. Ask yourself which one you’re trying to do.'],
+ ])},
+ strings:{version:1,title:'Keeping It Real · When help comes with strings',lines:lines([
+  ['reco','open','warm','A made-up example: somebody helps cover your bills during a rough month. At the next disagreement they say, “After everything I did for you.” Was it help or was it a contract nobody read?'],
+  ['tiff','debate','thoughtful','Sometimes a gift turns into leverage. You thought you were getting through a hard month. Now you can’t say no without it getting brought up.'],
+  ['reco','debate','neutral','And sometimes the person who helped is exhausted. If they’ve said yes three times without telling you what it’s costing them, that frustration is real too.'],
+  ['tiff','reflect','warm','I can agree with that and still say you don’t get to rewrite the deal after the fact. “I can’t keep paying this” is honest. “You owe me agreement” is a different thing.'],
+  ['reco','question','thoughtful','What would you say before accepting the money? Not the polished answer. The actual first sentence.'],
+  ['tiff','react','amused','“I need to ask an awkward question before I take this. Is it a gift, a loan, or something we need to talk through first?” I’d rather be a little uncomfortable now than really confused later.'],
+  ['reco','reflect','warm','And if I’m the one offering, I can say, “I can do this once. It doesn’t buy me a vote in your life.” That tells us both where the line is.'],
+  ['tiff','close','warm','Good help should leave somebody with more choices, not fewer. If you can name the condition at the start, you give them a real chance to say yes or no.'],
+ ])},
+
 }
