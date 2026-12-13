@@ -6,10 +6,12 @@ const Studio=dynamic(()=>import('./Studio'))
 const ProductionRoom=dynamic(()=>import('./ProductionRoom'))
 import { HUB_PAGES, TOPIC_LANES, type HubPageId } from '@/lib/production-hub'
 import { EDITORIAL_PRINCIPLES, SCENE_BEATS, getSegmentBlueprint } from '@/lib/editorial-show-bible'
+import DigitalTwinLab from './DigitalTwinLab'
 
 const pageHref = (id: HubPageId) => {
  if (id==='home') return '/'
  if (id==='episodes'||id==='live-avatar'||id==='director') return '/production/'+id
+ if (id==='digital-twin') return '/?page=digital-twin'
  if (id==='host-record') return '/production/cohost'
  return '/?page='+id
 }
@@ -75,6 +77,7 @@ export default function ProductionHub({ page }: { page: HubPageId }) {
   if (page === 'live-avatar') return <ProductionRoom room="live-avatar" />
   if (page === 'episodes') return <ProductionRoom room="episodes" />
   if (page === 'director') return <ProductionRoom room="director" />
+  if (page === 'digital-twin') return <PageFrame active="digital-twin" title="Digital Twin Lab" intro="Manage the private performance engine that powers Tiff, Reco, shared chemistry, and authorized guest counterparts."><DigitalTwinLab /></PageFrame>
   if (page === 'guests') return <GuestPage />
   if (page === 'topics') return <TopicPage />
   return <HomePage />
