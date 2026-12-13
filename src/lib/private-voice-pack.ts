@@ -51,3 +51,31 @@ export function revokePrivateVoicePack(pack: PrivateVoicePack | null): void {
   if (!pack) return
   Object.values(pack.files).forEach(url => URL.revokeObjectURL(url))
 }
+
+/** Object URLs only. Reading metadata doesn't require a mic or an upload. */
+export async function measurePrivateVoicePack(pack: PrivateVoicePack): Promise<Record<string, number>> {
+  const measured = await Promise.all(Object.entries(pack.files).map(([id, url]) =>
+    new Promise<[string, number]>((resolve, reject) => {
+      const audio = document.createElement('audio')
+      const cleanup = () => {
+        clearTimeout(timer)
+        audio.onloadedmetadata = null
+        audio.onerror = null
+        audio.removeAttribute('src')
+        audio.load()
+      }
+      const failure = () => { cleanup(); reject(new Error(id)) }
+      const timer = window.setTimeout(failure, 8000)
+      audio.preload = 'metadata'
+      audio.onloadedmetadata = () => {
+        const durationMs = audio.duration * 1000
+        if (!Number.isFinite(durationMs) || durationMs <= 0) { failure(); return }
+        cleanup()
+        resolve([id, durationMs])
+      }
+      audio.onerror = failure
+      audio.src = url
+    }),
+  ))
+  return Object.fromEntries(measured)
+}
