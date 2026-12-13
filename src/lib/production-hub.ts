@@ -6,6 +6,7 @@ export const HUB_PAGES = [
   { id: 'live-avatar', label: 'Live Avatar', eyebrow: 'PERFORM' },
   { id: 'guests', label: 'Guest Green Room', eyebrow: 'INVITE' },
   { id: 'director', label: 'Director Editor', eyebrow: 'DIRECT' },
+  { id: 'digital-twin', label: 'Digital Twin Lab', eyebrow: 'PRIVATE LAB' },
   { id: 'topics', label: 'Topic Desk', eyebrow: 'PROGRAM' },
 ] as const
 
