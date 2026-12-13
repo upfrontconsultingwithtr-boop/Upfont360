@@ -68,18 +68,18 @@ export default function LiveAvatarBooth(){
      <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-[10px] font-bold tracking-[.22em] text-[#ead092]">PRESENTER CONSOLE</p>
       <output className={'rounded px-2 py-1 font-mono text-xs '+(live?'bg-red-950 text-red-200':'bg-black/30 text-studio-muted')} aria-label="Recording timer" aria-live="off">
-       {live?'REC · ':'STBY · '}{String(Math.floor(recording.duration/60000)).padStart(2,'0')}:{String(Math.floor(recording.duration/1000)%60).padStart(2,'0')}
+       {recording.isFinalizing?'FINISH · ':live?'REC · ':'STBY · '}{String(Math.floor(recording.duration/60000)).padStart(2,'0')}:{String(Math.floor(recording.duration/1000)%60).padStart(2,'0')}
       </output>
      </div>
      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-end gap-2">
       <label className="min-w-0 text-sm">Avatar<select aria-label="Avatar" className={button+' mt-1 w-full bg-[#101823]'} disabled={locked||!!recording.audioBlob} value={host} onChange={e=>setHost(e.target.value as 'tiff'|'reco')}><option value="tiff">Tiff</option><option value="reco">Reco</option></select></label>
-      <button type="button" className={button+' h-full max-h-14 min-w-0 px-2 '+(live?'bg-red-950 text-red-200':'bg-studio-accent/15 text-studio-accent')} disabled={!scriptReady||starting||(!live&&!!recording.audioBlob)} onClick={()=>live?recording.stopRecording():void start()}>{live?'Stop avatar recording':starting?'Starting microphone…':'Record avatar take'}</button>
+      <button type="button" className={button+' h-full max-h-14 min-w-0 px-2 '+(live?'bg-red-950 text-red-200':'bg-studio-accent/15 text-studio-accent')} disabled={!scriptReady||starting||recording.isFinalizing||(!live&&!!recording.audioBlob)} onClick={()=>live?recording.stopRecording():void start()}>{recording.isFinalizing?'Finishing avatar take…':live?'Stop avatar recording':starting?'Starting microphone…':'Record avatar take'}</button>
      </div>
      <label className="mt-3 grid gap-1 text-[11px] text-studio-muted">Microphone level<meter aria-label="Microphone level" min={0} max={1} value={live?Math.min(1,recording.lipSync.energy*3):0} className="production-meter w-full"/></label>
      <label className="mt-3 block text-sm">Read from your script<textarea value={script} maxLength={5000} disabled={!scriptReady} onChange={e=>setScript(e.target.value)} className="mt-1 block min-h-28 w-full rounded-lg border border-studio-border bg-black/30 p-3 text-base leading-relaxed"/></label>
      <button type="button" disabled={locked} onClick={loadDirectorLines} className="mt-2 rounded-lg border border-studio-border px-2 py-1.5 text-xs text-studio-accent disabled:opacity-40">Load my Director lines</button>
      <label className="mt-3 flex items-center text-xs"><input className="mr-2" type="checkbox" checked={natural} disabled={locked} onChange={e=>setNatural(e.target.checked)}/>Natural host motion</label>
-     <p className="mt-3 text-xs text-studio-muted">{live?'Mic is recording locally. Keep the tab visible.':'Mic stays off until Record. Mouth movement follows your real voice; it is not word-accurate yet.'}</p>
+     <p className="mt-3 text-xs text-studio-muted">{recording.isFinalizing?'The browser is assembling your local video.':live?'Mic is recording locally. Keep the tab visible.':'Mic stays off until Record. Mouth movement follows your real voice; it is not word-accurate yet.'}</p>
     </section>
    </div>
    {recording.recordingError&&<p role="alert" className="text-sm text-red-300">{recording.recordingError}</p>}

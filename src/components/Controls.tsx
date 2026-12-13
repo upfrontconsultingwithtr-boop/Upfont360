@@ -18,6 +18,7 @@ interface ControlsProps {
   audioLevels: number[]
   transportLocked?: boolean
   compact?: boolean
+  finalizing?: boolean
 }
 
 const DB_MARKS = ['-40', '-20', '-12', '-6', '-3', '0']
@@ -47,9 +48,10 @@ export default function Controls({
   audioLevels,
   transportLocked = false,
   compact = false,
+  finalizing = false,
 }: ControlsProps) {
   const [takeCount, setTakeCount] = useState(1)
-  const status = getRecordingStatus(takeState)
+  const status = finalizing ? { text: 'FINISHING', color: '#f5ca82' } : getRecordingStatus(takeState)
 
   const handleRetake = () => {
     setTakeCount(c => c + 1)
@@ -115,6 +117,7 @@ export default function Controls({
           {takeState === 'recording' ? (
             <button
               onClick={onStopRecording}
+              disabled={finalizing}
               className={`transport-btn ${bigBtnSize} bg-red-500/30 hover:bg-red-500/40 text-red-400 border-red-500/30 tally-recording`}
               title="Stop Recording"
             >
