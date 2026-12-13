@@ -559,7 +559,10 @@ function getCameraTransform(shot: CameraShot, w: number, h: number): CameraTrans
   }
 }
 
-export default function Stage({ frame, camera, width, height, isRecording = false, canvasRef: forwardedCanvasRef }: StageProps) {
+export default function Stage({ frame, camera, width, height: inputHeight, isRecording = false, canvasRef: forwardedCanvasRef }: StageProps) {
+  // Flexbox can briefly report only the controls row as the stage height.
+  // Normalize to a broadcast-safe 16:9 working height before any canvas math.
+  const height = Math.max(inputHeight, width * 0.5625)
   const internalCanvasRef = useRef<HTMLCanvasElement>(null)
   const canvasRef = forwardedCanvasRef ?? internalCanvasRef
   const portraitImageRef = useRef<HTMLImageElement | null>(null)
