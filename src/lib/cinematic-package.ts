@@ -11,10 +11,10 @@ export const CINEMATIC_PRESETS=[
 export type CinematicPresetId=typeof CINEMATIC_PRESETS[number]['id']
 export type CinematicPackage={
  enabled:boolean; preset:CinematicPresetId; strap:string;
- opening:boolean; closing:boolean; hostIds:boolean; camera:'dolly'|'cut';
+ opening:boolean; closing:boolean; hostIds:boolean; naturalMotion:boolean; camera:'dolly'|'cut';
 }
 export const CINEMATIC_DEFAULT:CinematicPackage={
- enabled:false,preset:'signature',strap:'WITH TIFF & RECO',opening:true,closing:true,hostIds:true,camera:'dolly',
+ enabled:false,preset:'signature',strap:'WITH TIFF & RECO',opening:true,closing:true,hostIds:true,naturalMotion:true,camera:'dolly',
 }
 export const OPEN_MS=2200, CLOSE_MS=2350
 
@@ -25,6 +25,7 @@ export function readCinematicPackage(raw:unknown):CinematicPackage {
   preset:CINEMATIC_PRESETS.find(p=>p.id===item.preset)?.id??CINEMATIC_DEFAULT.preset,
   strap:typeof item.strap==='string'?item.strap.replace(/\s+/g,' ').trim().slice(0,44):CINEMATIC_DEFAULT.strap,
   opening:item.opening!==false,closing:item.closing!==false,hostIds:item.hostIds!==false,
+  naturalMotion:item.naturalMotion!==false,
   camera:item.camera==='cut'?'cut':'dolly',
  }
 }
