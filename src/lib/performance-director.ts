@@ -35,6 +35,9 @@ export function getDirectorFrame(
   reco.breathPhase = globalBreathPhase * PERFORMER_PROFILES.reco.motion.breathRate + 1.5
 
   if (!activeTurn) {
+    const prior = turns.findLast?.(turn=>timeMs>=turn.startTime+turn.duration)
+      ?? [...turns].reverse().find(turn=>timeMs>=turn.startTime+turn.duration)
+    camera = prior?.camera.at(-1)?.shot ?? 'wide'
     updateIdleState(tiff, frameCount)
     updateIdleState(reco, frameCount)
     return { tiff, reco, camera, captionText, captionSpeaker }
