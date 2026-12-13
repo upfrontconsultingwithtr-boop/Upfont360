@@ -63,8 +63,12 @@ export function mapPrivateVoiceFiles(
 
   turns.forEach((turn, index) => {
     const turnNumber = String(index + 1).padStart(2, '0')
+    // The renderer names files episode-pilot-01.wav while the manifest uses
+    // episode-pilot-1. Accept both forms so a generated pack imports directly.
+    const paddedTurnId = turn.id.replace(/\d+$/, turnNumber)
     const candidates = [
       stem(turn.id),
+      stem(paddedTurnId),
       `${turn.speaker}-${turnNumber}`,
       `${turn.speaker}-${index + 1}`,
       `${turn.speaker}-turn-${turnNumber}`,
