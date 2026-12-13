@@ -43,15 +43,15 @@ function useBreakpoint() {
   return bp
 }
 
-export default function Studio() {
-  const [scene, setScene] = useState<'demo' | 'likeness-test' | 'episode-pilot'>('demo')
+export default function Studio({ initialScene = 'demo' }: { initialScene?: 'demo' | 'likeness-test' | 'episode-pilot' }) {
+  const [scene, setScene] = useState<'demo' | 'likeness-test' | 'episode-pilot'>(initialScene)
   const [sceneReady, setSceneReady] = useState(false)
   const [directorDraft, setDirectorDraft] = useState(makePilotDraft)
   const [directorOpen, setDirectorOpen] = useState(false)
   const [draftNotice, setDraftNotice] = useState('')
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('scene')
-    setScene(requested === 'likeness-test' || requested === 'episode-pilot' ? requested : 'demo')
+    setScene(requested === 'likeness-test' || requested === 'episode-pilot' ? requested : initialScene)
     if (requested === 'episode-pilot') {
       try {
         const raw = localStorage.getItem(DIRECTOR_STORAGE_KEY)
@@ -61,7 +61,7 @@ export default function Studio() {
       }
     }
     setSceneReady(true)
-  }, [])
+  }, [initialScene])
   const [privateVoicePack, setPrivateVoicePack] = useState<(PrivateVoicePack & { durations: Record<string, number> }) | null>(null)
   const [importingVoice, setImportingVoice] = useState(false)
   const [restoringVoice, setRestoringVoice] = useState(false)
@@ -363,6 +363,8 @@ export default function Studio() {
           {!isMobile && (
             <span className="text-[10px] text-studio-muted tracking-wider">STUDIO</span>
           )}
+          <a href="/?page=home" className="ml-2 hidden rounded border border-studio-border px-1.5 py-0.5 text-[8px] font-bold tracking-widest text-studio-muted hover:text-studio-text sm:inline-block">HUB</a>
+          <a href="/?page=guests" className="hidden rounded border border-studio-accent/30 px-1.5 py-0.5 text-[8px] font-bold tracking-widest text-studio-accent hover:bg-studio-accent/10 sm:inline-block">+ GUEST</a>
         </div>
 
         <div className="flex-1 flex justify-center">
