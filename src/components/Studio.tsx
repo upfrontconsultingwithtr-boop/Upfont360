@@ -74,8 +74,10 @@ export default function Studio() {
 
   useEffect(() => {
     if (sceneReady && !autoStarted) {
-      setAutoStarted(true)
-      const timer = setTimeout(() => playback.play(), 500)
+      const timer = setTimeout(() => {
+        setAutoStarted(true)
+        playback.play()
+      }, 500)
       return () => clearTimeout(timer)
     }
   }, [autoStarted, playback, sceneReady])
