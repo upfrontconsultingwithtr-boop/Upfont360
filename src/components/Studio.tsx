@@ -1,9 +1,12 @@
 'use client'
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, type ChangeEvent, type InputHTMLAttributes } from 'react'
 import { createDemoScene } from '@/lib/demo-scene'
 import { createLikenessTestScene } from '@/lib/likeness-test-scene'
+import { createEpisodePilotScene } from '@/lib/episode-pilot-scene'
 import { usePlayback } from '@/hooks/usePlayback'
 import { useRecording } from '@/hooks/useRecording'
+import { useEpisodeVoice } from '@/hooks/useEpisodeVoice'
+import { mapPrivateVoiceFiles, revokePrivateVoicePack, PrivateVoicePack } from '@/lib/private-voice-pack'
 import { DirectorFrame } from '@/lib/performance-director'
 import Stage from './Stage'
 import Timeline from './Timeline'
@@ -37,11 +40,14 @@ function useBreakpoint() {
 }
 
 export default function Studio() {
-  const [showLikenessScene, setShowLikenessScene] = useState(false)
+  const [scene, setScene] = useState<'demo' | 'likeness-test' | 'episode-pilot'>('demo')
+  const [sceneReady, setSceneReady] = useState(false)
   useEffect(() => {
-    setShowLikenessScene(new URLSearchParams(window.location.search).get('scene') === 'likeness-test')
+    const requested = new URLSearchParams(window.location.search).get('scene')
+    setScene(requested === 'likeness-test' || requested === 'episode-pilot' ? requested : 'demo')
+    setSceneReady(true)
   }, [])
-  const manifest = useMemo(() => showLikenessScene ? createLikenessTestScene() : createDemoScene(), [showLikenessScene])
+  const manifest = useMemo(() => scene === 'likeness-test' ? createLikenessTestScene() : scene === 'episode-pilot' ? createEpisodePilotScene() : createDemoScene(), [scene])
   const playback = usePlayback(manifest)
   const stageCanvasRef = useRef<HTMLCanvasElement>(null)
   const recording = useRecording(stageCanvasRef)
@@ -51,7 +57,24 @@ export default function Studio() {
   const [sessionStart] = useState(() => Date.now())
   const [sessionElapsed, setSessionElapsed] = useState(0)
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>('stage')
+  const [voiceEnabled, setVoiceEnabled] = useState(true)
+  const [privateVoicePack, setPrivateVoicePack] = useState<PrivateVoicePack | null>(null)
+  const [voiceMode, setVoiceMode] = useState<'private-local' | 'browser-fallback' | 'silent'>('silent')
+  const voiceInputRef = useRef<HTMLInputElement>(null)
   const bp = useBreakpoint()
+
+  useEffect(() => () => revokePrivateVoicePack(privateVoicePack), [privateVoicePack])
+
+  const importPrivateVoicePack = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? [])
+      .filter(file => /\.(wav|mp3|ogg|webm|m4a)$/i.test(file.name))
+    const next = mapPrivateVoiceFiles(files, manifest.turns)
+    setPrivateVoicePack(previous => {
+      revokePrivateVoicePack(previous)
+      return next.count ? next : null
+    })
+    event.target.value = ''
+  }, [manifest.turns])
 
   useEffect(() => {
     const el = stageContainerRef.current
@@ -67,12 +90,14 @@ export default function Studio() {
   }, [])
 
   useEffect(() => {
-    if (!autoStarted) {
-      setAutoStarted(true)
-      const timer = setTimeout(() => playback.play(), 500)
+    if (sceneReady && !autoStarted) {
+      const timer = setTimeout(() => {
+        setAutoStarted(true)
+        playback.play()
+      }, 500)
       return () => clearTimeout(timer)
     }
-  }, [autoStarted, playback])
+  }, [autoStarted, playback, sceneReady])
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -87,6 +112,16 @@ export default function Studio() {
   const currentCamera = playback.frame?.camera ?? 'wide'
   const isRecording = recording.takeState === 'recording'
   const sessionStatus = isRecording ? 'RECORDING' : playback.isPlaying ? 'PLAYBACK' : 'IDLE'
+  useEpisodeVoice({
+    enabled: scene === 'episode-pilot' && voiceEnabled,
+    isPlaying: playback.isPlaying,
+    turnIndex: playback.currentTurnIndex,
+    turnId: currentTurn?.id,
+    speaker: currentTurn?.speaker,
+    text: currentTurn?.text,
+    localAudio: currentTurn ? privateVoicePack?.files[currentTurn.id] : undefined,
+    onMode: setVoiceMode,
+  })
 
   const liveFrame: DirectorFrame | null = useMemo(() => {
     if (!isRecording || !playback.frame) return playback.frame
@@ -148,13 +183,45 @@ export default function Studio() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          {scene === 'episode-pilot' && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setVoiceEnabled(value => !value)}
+                className="px-2 py-1 rounded border border-studio-border text-[9px] font-bold tracking-wider text-studio-accent"
+                aria-pressed={voiceEnabled}
+              >
+                {voiceEnabled ? (privateVoicePack ? 'PRIVATE VOICE ON' : 'AI VOICE ON') : 'AI VOICE OFF'}
+              </button>
+              <button
+                type="button"
+                onClick={() => voiceInputRef.current?.click()}
+                className="px-2 py-1 rounded border border-studio-border text-[9px] font-bold tracking-wider text-studio-muted hover:text-studio-text"
+                title="Import a locally rendered private voice pack. Files stay in this browser."
+              >
+                {privateVoicePack ? `${privateVoicePack.count}/${manifest.turns.length} LOCAL` : 'IMPORT LOCAL'}
+              </button>
+              <input
+                ref={voiceInputRef}
+                type="file"
+                accept="audio/*"
+                multiple
+                // Chrome-only directory selection is progressive enhancement;
+                // the same picker also accepts a batch of individual WAV files.
+                {...({ webkitdirectory: '', directory: '' } as InputHTMLAttributes<HTMLInputElement>)}
+                onChange={importPrivateVoicePack}
+                className="hidden"
+                aria-label="Import private local voice pack"
+              />
+            </div>
+          )}
           {!isMobile && (
             <div className="text-right">
               <div className="text-[10px] text-studio-muted truncate max-w-32">
                 {manifest.subtitle}
               </div>
               <div className="text-[9px] text-studio-muted/60">
-                {manifest.turns.length} turns
+                {manifest.turns.length} turns{scene === 'episode-pilot' ? ` · ${voiceMode === 'private-local' ? 'LOCAL CLONE' : voiceMode === 'browser-fallback' ? 'BROWSER FALLBACK' : 'VOICE OFF'}` : ''}
               </div>
             </div>
           )}
