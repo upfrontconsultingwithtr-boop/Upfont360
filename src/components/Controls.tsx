@@ -59,7 +59,7 @@ export default function Controls({
 
   return (
     <div className="panel-glass rounded-lg border border-studio-border">
-      <div className={`flex items-center gap-1 px-2 sm:px-3 py-2 ${compact ? 'flex-wrap justify-center' : ''}`}>
+      <div className={`flex flex-wrap items-center gap-1 px-2 sm:px-3 py-2 ${compact ? 'flex-wrap justify-center' : ''}`}>
         {/* Recording Status */}
         <div className="flex items-center gap-1.5 sm:gap-2 mr-2 sm:mr-3">
           <div
@@ -142,7 +142,7 @@ export default function Controls({
         </div>
 
         {/* Take Management */}
-        {takeState === 'recorded' && (
+        {(takeState === 'recorded' || takeState === 'kept') && (
           <div className="flex items-center gap-1">
             <button
               onClick={onListen}
@@ -156,12 +156,12 @@ export default function Controls({
             >
               DOWNLOAD
             </button>
-            <button
+            {takeState === 'recorded' && <button
               onClick={onKeep}
               className="transport-btn h-7 sm:h-8 px-2 sm:px-3 bg-green-500/15 hover:bg-green-500/25 text-green-400 border-green-500/20 text-[10px] sm:text-xs font-semibold"
             >
               KEEP
-            </button>
+            </button>}
             <button
               onClick={handleRetake}
               className="transport-btn h-7 sm:h-8 px-2 sm:px-3 bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 border-yellow-500/15 text-[10px] sm:text-xs"
@@ -170,25 +170,10 @@ export default function Controls({
             </button>
           </div>
         )}
-        {takeState === 'kept' && (
-          <div className="flex items-center gap-2">
-            <span className="text-[9px] sm:text-[10px] text-green-400 font-semibold flex items-center gap-1">
-              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="2">
-                <polyline points="2,5 4,7 8,3" />
-              </svg>
-              LOCKED
-            </span>
-            <button
-              onClick={handleRetake}
-              className="transport-btn h-7 sm:h-8 px-2 sm:px-3 bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 border-yellow-500/15 text-[10px] sm:text-xs"
-            >
-              RETAKE
-            </button>
-          </div>
-        )}
+        {takeState === 'kept' && <span className="text-xs text-green-400">Download before leaving this page.</span>}
         {(takeState === 'recorded' || takeState === 'kept') && (
           <button
-            onClick={onDelete}
+            aria-label="Delete take" onClick={onDelete}
             className="transport-btn h-7 sm:h-8 px-2 bg-white/3 hover:bg-red-500/10 text-studio-muted hover:text-red-400 text-xs ml-1"
           >
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">

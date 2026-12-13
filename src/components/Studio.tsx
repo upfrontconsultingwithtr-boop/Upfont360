@@ -182,7 +182,7 @@ export default function Studio() {
           {(['stage', 'script', 'director'] as MobilePanel[]).map(panel => (
             <button
               key={panel}
-              onClick={() => setMobilePanel(panel)}
+              onClick={() => { setShowPreview(false); setMobilePanel(panel) }}
               className={`flex-1 py-2 text-[10px] uppercase tracking-widest font-semibold transition-colors ${
                 mobilePanel === panel
                   ? 'text-studio-accent border-b-2 border-studio-accent bg-white/[0.03]'
@@ -210,8 +210,7 @@ export default function Studio() {
         )}
 
         {/* Center: Stage + Controls + Timeline */}
-        {(!isMobile || mobilePanel === 'stage') && (
-          <div className="studio-main-stage flex-1 flex flex-col min-w-0 p-1.5 gap-1.5">
+        <div className="studio-main-stage flex-1 flex flex-col min-w-0 p-1.5 gap-1.5" style={{ display: isMobile && mobilePanel !== 'stage' ? 'none' : 'flex' }}>
             <div className="flex-1 relative min-h-0 flex flex-col">
               {/* Booth label */}
               <div className="flex items-center gap-2 px-2 py-1 shrink-0">
@@ -308,7 +307,7 @@ export default function Studio() {
                     <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-red-500/20 border border-red-500/30">
                       <div className="w-1.5 h-1.5 rounded-full bg-red-400 tally-recording" />
                       <span className="text-[8px] sm:text-[9px] text-red-300 font-bold tracking-wider">
-                        LIP SYNC
+                        MIC ACTIVE
                       </span>
                     </div>
                   </div>
@@ -343,7 +342,6 @@ export default function Studio() {
               compact={isMobile}
             />
           </div>
-        )}
 
         {/* Right: Director Panel — hidden on mobile unless selected */}
         {!isMobile && !isTablet && (
