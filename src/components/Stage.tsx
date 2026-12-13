@@ -605,6 +605,16 @@ export default function Stage({ frame, camera, width: inputWidth, height: inputH
 
     ctx.clearRect(0, 0, width, height)
 
+    // Likeness review mode uses the approved portrait as the authoritative
+    // frame. Render it directly to the recording canvas before any procedural
+    // set layers can obscure it.
+    const directPortrait = portraitImageRef.current
+    if (directPortrait) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.drawImage(directPortrait, 0, 0, width, height)
+      return
+    }
+
     // Apply camera
     ctx.save()
     ctx.translate(width / 2, height / 2)
