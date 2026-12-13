@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic'
 import GuestRoster from './GuestRoster'
 import NewsSourceDesk from './NewsSourceDesk'
 function LoadingTools(){return <p role="status" className="rounded-xl border border-studio-border p-4 text-sm text-studio-muted">Loading room controls…</p>}
+const CinematicDirector=dynamic(()=>import('./CinematicDirector'),{loading:LoadingTools})
 const EpisodeDirector=dynamic(()=>import('./EpisodeDirector'),{loading:LoadingTools})
 const EpisodeShelf=dynamic(()=>import('./EpisodeShelf'),{loading:LoadingTools})
 const Studio=dynamic(()=>import('./Studio'),{loading:LoadingTools})
@@ -86,6 +87,8 @@ function DirectorRoom(){
    <div className="mt-3 flex flex-wrap gap-2">
     <button className={btn} onClick={()=>setPending(EDITORIAL_PILOTS.repair)}>Read Love pilot</button>
     <button className={btn} onClick={()=>setPending(EDITORIAL_PILOTS.fairness)}>Read Money pilot</button>
+    <button className={btn} onClick={()=>setPending(EDITORIAL_PILOTS.hush)}>Read Hush Hush pilot</button>
+    <button className={btn} onClick={()=>setPending(EDITORIAL_PILOTS.strings)}>Read Keeping It Real pilot</button>
    </div>
    {pending&&<div className="mt-3 space-y-2 rounded-xl border border-studio-accent/40 p-3">
     <h3 className="font-semibold">{pending.title}</h3>
@@ -95,6 +98,7 @@ function DirectorRoom(){
     <button className={btn+' ml-2'} onClick={()=>setPending(null)}>Dismiss preview</button>
    </div>}
   </section>
+  <CinematicDirector/>
   <div className="flex flex-wrap gap-2"><a href="/production/cohost" className={btn}>Open stage and Take Library</a>{!editor&&<button className={btn} onClick={()=>setEditor(true)}>Open editor</button>}</div>
   {note&&<p role="status" className="text-sm text-studio-accent">{note}</p>}
   {ready&&editor&&<EpisodeDirector key={revision} initial={draft} onApply={saveDraft} onClose={()=>setEditor(false)}/>}
