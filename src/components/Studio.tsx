@@ -306,7 +306,9 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     return frame
   }, [scene, castMode, currentTurn, playback.frame, isRecording, recording.lipSync])
 
-  const cinematic=scene==='episode-pilot'?getCinematicFrame(manifest,cinematicLook,castMode,playback.currentTime,isRecording||playback.isPlaying||playback.currentTime>0):undefined
+  const armingSlate=startingEpisode&&!isRecording&&cinematicLook.opening
+  const cinematic=scene==='episode-pilot'?getCinematicFrame(manifest,cinematicLook,castMode,
+    armingSlate?260:playback.currentTime,armingSlate||isRecording||playback.isPlaying||playback.currentTime>0):undefined
   const avatarSpeaker=isRecording&&scene==='episode-pilot'&&currentTurn?.speaker!=='guest'?currentTurn?.speaker:undefined
   const liveAvatar=avatarSpeaker&&speakerIsLive(castMode,avatarSpeaker)
   const avatarSpeech=avatarSpeaker&&(cinematicLook.enabled||(workspace==='cohost'&&liveAvatar))
@@ -757,6 +759,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
                   showCaptions={scene === 'episode-pilot' && showStageCaptions}
                   liveFeeds={localCameras.feeds}
                   cinematic={cinematic}
+                  naturalPerformance={!!cinematic?.look.naturalMotion}
                   avatarSpeech={avatarSpeech}
                   suspended={directorOpen || libraryOpen}
                   onCapturedFrame={recording.requestVideoFrame}
