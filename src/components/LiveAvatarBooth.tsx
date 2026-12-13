@@ -10,6 +10,7 @@ export default function LiveAvatarBooth(){
  const canvas=useRef<HTMLCanvasElement>(null)
  const recording=useRecording(canvas)
  const [host,setHost]=useState<'tiff'|'reco'>('tiff')
+ const [natural,setNatural]=useState(true)
  const [script,setScript]=useState('Welcome to Upfront 360. Here’s the question we’re bringing to the table today.')
  const [scriptReady,setScriptReady]=useState(false)
  const [title,setTitle]=useState('Live Avatar Rehearsal')
@@ -61,7 +62,7 @@ export default function LiveAvatarBooth(){
  return <section className="space-y-4" aria-label="Live avatar controls">
    <div className="grid gap-3 lg:grid-cols-[minmax(0,2.35fr)_minmax(17rem,1fr)]">
     <div className="relative aspect-video self-start overflow-hidden rounded-2xl border border-studio-border">
-     <Stage frame={null} camera={host==='tiff'?'closeup-tiff':'closeup-reco'} width={960} height={540} broadcast soloHost={host} isRecording={live} avatarSpeech={{host,signal:recording.lipSync}} canvasRef={canvas} onCapturedFrame={recording.requestVideoFrame}/>
+     <Stage frame={null} camera={host==='tiff'?'closeup-tiff':'closeup-reco'} width={960} height={540} broadcast naturalPerformance={natural} soloHost={host} isRecording={live} avatarSpeech={{host,signal:recording.lipSync}} canvasRef={canvas} onCapturedFrame={recording.requestVideoFrame}/>
     </div>
     <section aria-label="Presenter console" className="min-w-0 rounded-2xl border border-studio-border bg-[#101c24] p-4">
      <div className="flex flex-wrap items-center justify-between gap-2">
@@ -77,6 +78,7 @@ export default function LiveAvatarBooth(){
      <label className="mt-3 grid gap-1 text-[11px] text-studio-muted">Microphone level<meter aria-label="Microphone level" min={0} max={1} value={live?Math.min(1,recording.lipSync.energy*3):0} className="production-meter w-full"/></label>
      <label className="mt-3 block text-sm">Read from your script<textarea value={script} maxLength={5000} disabled={!scriptReady} onChange={e=>setScript(e.target.value)} className="mt-1 block min-h-28 w-full rounded-lg border border-studio-border bg-black/30 p-3 text-base leading-relaxed"/></label>
      <button type="button" disabled={locked} onClick={loadDirectorLines} className="mt-2 rounded-lg border border-studio-border px-2 py-1.5 text-xs text-studio-accent disabled:opacity-40">Load my Director lines</button>
+     <label className="mt-3 flex items-center text-xs"><input className="mr-2" type="checkbox" checked={natural} disabled={locked} onChange={e=>setNatural(e.target.checked)}/>Natural host motion</label>
      <p className="mt-3 text-xs text-studio-muted">{live?'Mic is recording locally. Keep the tab visible.':'Mic stays off until Record. Mouth movement follows your real voice; it is not word-accurate yet.'}</p>
     </section>
    </div>
