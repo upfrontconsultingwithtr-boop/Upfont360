@@ -39,6 +39,24 @@ export default function DigitalTwinLab() {
       setPreview(item)
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Preview unavailable.') }
   }
+  async function downloadReference(item: StoredTwinReference) {
+    try {
+      const blob = await readTwinReference(item.id)
+      if (!blob) throw new Error('The local reference could not be found.')
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = item.name
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setNotice(`Downloaded “${item.name}” from this browser's private vault.`)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not download this local reference.')
+    }
+  }
+
   async function removeReference(item: StoredTwinReference) {
     if (!window.confirm(`Remove “${item.name}” from this browser's private vault?`)) return
     try {
@@ -67,7 +85,7 @@ export default function DigitalTwinLab() {
           <p role="status" className="mt-2 text-xs text-studio-muted">{notice}</p>
           <label className="mt-3 inline-flex cursor-pointer rounded border border-studio-accent/50 px-3 py-2 text-xs text-studio-accent">{busy ? 'SAVING LOCALLY…' : 'ADD PRIVATE REFERENCE'}<input className="sr-only" type="file" accept="audio/*,video/*,image/*" disabled={busy} onChange={event => { void addReference(event.target.files?.[0]); event.currentTarget.value = '' }} /></label>
           <p className="mt-2 text-[10px] text-studio-muted">Files remain on this browser profile. Browser storage is not encrypted by this app. Do not use a shared device for sensitive recordings.</p>
-          <div className="mt-4 space-y-2">{references.length === 0 ? <p className="rounded-lg border border-dashed border-studio-border p-3 text-xs text-studio-muted">No saved references in this browser yet.</p> : references.map(item => <article key={item.id} className="rounded-lg border border-studio-border/70 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><strong className="block truncate text-xs text-studio-text">{item.name}</strong><p className="mt-1 text-[10px] text-studio-muted">{item.kind.toUpperCase()} · {formatReferenceSize(item.sizeBytes)} · LOCAL</p></div><span className="text-[10px] text-studio-accent">PRIVATE</span></div><div className="mt-2 flex gap-2"><button type="button" className="rounded border border-studio-accent/40 px-2 py-1 text-[10px] text-studio-accent" onClick={() => void openPreview(item)}>PREVIEW</button><button type="button" className="rounded border border-studio-border px-2 py-1 text-[10px] text-studio-muted" onClick={() => void removeReference(item)}>REMOVE</button></div></article>)}</div>
+          <div className="mt-4 space-y-2">{references.length === 0 ? <p className="rounded-lg border border-dashed border-studio-border p-3 text-xs text-studio-muted">No saved references in this browser yet.</p> : references.map(item => <article key={item.id} className="rounded-lg border border-studio-border/70 p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><strong className="block truncate text-xs text-studio-text">{item.name}</strong><p className="mt-1 text-[10px] text-studio-muted">{item.kind.toUpperCase()} · {formatReferenceSize(item.sizeBytes)} · LOCAL</p></div><span className="text-[10px] text-studio-accent">PRIVATE</span></div><div className="mt-2 flex flex-wrap gap-2"><button type="button" className="rounded border border-studio-accent/40 px-2 py-1 text-[10px] text-studio-accent" onClick={() => void openPreview(item)}>PREVIEW</button><button type="button" className="rounded border border-studio-border px-2 py-1 text-[10px] text-studio-muted" onClick={() => void downloadReference(item)}>DOWNLOAD</button><button type="button" className="rounded border border-studio-border px-2 py-1 text-[10px] text-studio-muted" onClick={() => void removeReference(item)}>REMOVE</button></div></article>)}</div>
           {preview && previewUrl && <div className="mt-4 rounded-lg border border-studio-accent/30 p-3"><p className="mb-2 text-xs text-studio-text">LOCAL PREVIEW · {preview.name}</p>{preview.kind === 'audio' ? <audio controls className="w-full" src={previewUrl} /> : preview.kind === 'video' ? <video controls playsInline className="max-h-64 w-full rounded" src={previewUrl} /> : <img alt={preview.name} className="max-h-64 rounded object-contain" src={previewUrl} />}</div>}
         </div>
         <div className="rounded-xl border border-studio-border bg-black/20 p-4"><p className="hub-kicker">PERFORMANCE MODES</p><div className="mt-3 grid gap-2">{DIGITAL_TWIN_MODES.map(mode => <div key={mode.id} className="rounded-lg border border-studio-border/70 p-3"><strong className="text-sm text-studio-text">{mode.label}</strong><p className="mt-1 text-xs text-studio-muted">{mode.detail}</p></div>)}</div></div>
