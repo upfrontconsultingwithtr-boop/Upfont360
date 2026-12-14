@@ -43,14 +43,10 @@ function VoiceCheckPage() {
     { host:'tiff' as const, speaker: 'TIFF', file: '/voice-check/tiff.mp3', text: "Hey guys, don't forget you bring your battery in for free test.", note: 'Original voice audition · cue 01' },
     { host:'reco' as const, speaker: 'RECO', file: '/voice-check/reco.mp3', text: "Hey, I'm pulling up to McDonald's.", note: 'Original voice audition · cue 02' },
   ]
-  return <PageFrame active="voice-check" title="Voice Check" intro="Listen to the supplied original-voice audition clips before assigning a matched voice pack to a full episode.">
+  return <PageFrame active="voice-check" title="Voice Check" intro="Play either original voice excerpt to see Tiff or Reco respond on the illustrated stage.">
     <section className="voice-check-page" aria-label="Original voice audition">
-      <div className="voice-check-callout">
-        <span className="voice-check-pulse" aria-hidden="true"><i /></span>
-        <div><strong>ORIGINAL VOICE AUDITION</strong><p>Two approved reference clips are live for listening. This page keeps the source honest: these are audition excerpts, not a fabricated conversation or a mismatched pilot render.</p></div>
-      </div>
       <VoiceAuditionStage cues={cues}/>
-      <p className="voice-check-footnote">Next step: map reviewed cues to the correct rehearsal dialogue, then expand the pack to the complete five-cues-each set. The illustrated screen test animates each host to their own original clip. These are separate excerpts, not an episode or generated speech.</p>
+      <p className="voice-check-footnote">These are two separate original audition excerpts, not a conversation or generated speech. Matching a full episode requires a separate set of cues.</p>
     </section>
   </PageFrame>
 }

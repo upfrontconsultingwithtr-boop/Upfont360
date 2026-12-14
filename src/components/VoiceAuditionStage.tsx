@@ -58,12 +58,15 @@ export default function VoiceAuditionStage({cues}:{cues:readonly Cue[]}){
    <div className="relative aspect-video" aria-label="Illustrated cast preview" data-playing={playing??'none'}>
     <Stage frame={null} camera={focus?(selected==='tiff'?'closeup-tiff':'closeup-reco'):'wide'} width={960} height={540} broadcast naturalPerformance avatarSpeech={speech}/>
    </div>
+   <div className="grid grid-cols-2 gap-2 border-t border-teal-200/15 p-3" aria-label="Stage playback">
+    {cues.map(cue=><button key={cue.host} type="button" aria-pressed={playing===cue.host} onClick={()=>void toggle(cue.host)}
+     className="min-h-10 rounded-md border border-teal-200/30 bg-teal-200/10 px-2 py-1.5 text-xs font-semibold text-[#aef5ed] sm:text-sm">{playing===cue.host?'Pause ':'Play '}{cue.host==='tiff'?'Tiff':'Reco'}{playing===cue.host?'':' on stage'}</button>)}
+   </div>
   </div>
   <div className="voice-check-grid">
    {cues.map(cue=><article className="voice-check-card" key={cue.host}>
     <div className="voice-check-card-head"><span className="voice-check-speaker">{cue.speaker}</span><small>{cue.note}</small></div>
     <p className="voice-check-transcript">“{cue.text}”</p>
-    <button type="button" aria-pressed={playing===cue.host} onClick={()=>void toggle(cue.host)} className="mb-2 w-full rounded-md border border-teal-200/30 bg-teal-200/10 p-2 text-sm font-semibold text-[#aef5ed]">{playing===cue.host?'Pause ':'Play '}{cue.host==='tiff'?'Tiff':'Reco'}{playing===cue.host?'':' on stage'}</button>
     <audio ref={el=>{if(el)player.current[cue.host]=el;else delete player.current[cue.host]}} controls preload="metadata" src={cue.file} aria-label={cue.speaker+' original voice audition'}
      onPlay={()=>choose(cue.host)}
      onPlaying={()=>{if(requested.current===cue.host)setPlaying(cue.host)}}
