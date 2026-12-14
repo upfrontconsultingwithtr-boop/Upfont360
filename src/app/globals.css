@@ -63,8 +63,8 @@ body {
 .hub-brand { display: flex; align-items: center; gap: .45rem; color: #e8e8f0; font-size: .75rem; font-weight: 800; letter-spacing: .12em; white-space: nowrap; text-decoration: none; }
 .hub-brand small { color: #7d8797; font-size: .5rem; letter-spacing: .16em; margin-left: .2rem; }
 .hub-brand-mark { color: #69e0dc; font-size: 1.15rem; }
-.hub-links { display: flex; flex: 1; align-items: center; justify-content: center; gap: .25rem; overflow-x: auto; }
-.hub-links a { border: 1px solid transparent; border-radius: 999px; color: #a9b2c0; font-size: .72rem; font-weight: 700; padding: .42rem .48rem; text-decoration: none; white-space: nowrap; }
+.hub-links { display: flex; flex: 1 1 0; min-width: 0; align-items: center; justify-content: flex-start; justify-content: safe center; gap: .25rem; overflow-x: auto; }
+.hub-links a { flex: 0 0 auto; border: 1px solid transparent; border-radius: 999px; color: #a9b2c0; font-size: .72rem; font-weight: 700; padding: .42rem .48rem; text-decoration: none; white-space: nowrap; }
 .hub-links a:hover, .hub-links a.active { border-color: rgba(105,224,220,.25); background: rgba(105,224,220,.08); color: #69e0dc; }
 .hub-guest-pill { border: 1px solid rgba(212,168,83,.4); border-radius: 999px; color: #e0bd71; font-size: .65rem; font-weight: 800; padding: .48rem .7rem; text-decoration: none; white-space: nowrap; }
 .hub-hero { display: grid; grid-template-columns: minmax(0, 1fr) 360px; align-items: center; gap: 2rem; max-width: 1200px; margin: 0 auto; min-height: 540px; padding: 5rem clamp(1.25rem, 6vw, 5rem) 3rem; }
