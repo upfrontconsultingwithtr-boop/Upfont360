@@ -417,3 +417,36 @@ body {
 .studio-preflight-action{border:1px solid #59757b;border-radius:.42rem;padding:.18rem .44rem;color:#edfaf5;background:#1b323a;font-size:.65rem;font-weight:650}
 .studio-preflight-action:focus-visible{outline:2px solid var(--preflight);outline-offset:2px}
 @media(max-width:620px){.studio-preflight{gap:.25rem .46rem;padding:.31rem .44rem}.studio-preflight-name{display:none}.studio-preflight-status{flex-basis:65%}.studio-preflight-status span{line-height:1.2}.studio-preflight-audio{font-size:.58rem}}
+
+/* Frosted, keyboard-accessible production directory without dropdowns. */
+.hub-roomfinder{--finder-pane:#0d252fcc;--finder-line:#497a84;--finder-teal:#8beee1;scroll-margin-top:5.3rem}
+.hub-roomfinder-head{display:flex;gap:1rem;justify-content:space-between;align-items:flex-end;margin-bottom:.9rem}
+.hub-roomfinder .hub-section-head{margin-bottom:0}
+.hub-roomfinder-search{display:flex;gap:.55rem;align-items:center;flex:0 1 19rem;min-width:0;padding:.25rem .7rem;color:#a3efe5;border:1px solid var(--finder-line);border-radius:.76rem;background:linear-gradient(122deg,#153d46,#0d232f 79%);box-shadow:inset 0 1px 0 #60c0c44f}
+.hub-roomfinder-search svg{width:20px;height:20px;flex:none}
+.hub-roomfinder-search input{min-width:0;width:100%;min-height:2.45rem;background:transparent;border:none;color:#ecfffa;outline-offset:0;font:inherit;font-size:.92rem}
+.hub-roomfinder-search input::placeholder{color:#b7ced1}
+.hub-roomfinder-toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.45rem 1rem;margin-bottom:.85rem}
+.hub-roomfinder-toolbar p{font-size:.8rem;color:#b1cbd4;white-space:nowrap}
+.hub-roomfinder-phases{display:flex;gap:.3rem;flex-wrap:wrap}
+.hub-roomfinder-phases button{min-height:2.65rem;color:#b8d0d6;font-size:.82rem;font-weight:650;padding:.25rem .78rem;border:1px solid transparent;border-radius:.65rem;background:#102630}
+.hub-roomfinder-phases button[aria-pressed=true]{color:#d9fff3;border-color:#6eb5aa;background:#224b4e;box-shadow:inset 0 1px 0 #abffef55}
+.hub-roomfinder-card{--phase-glow:#85dce2;position:relative;background:radial-gradient(ellipse at 0 0,#32636d28,transparent 66%),linear-gradient(148deg,#112b38,#091622 78%);border-top-color:color-mix(in srgb,var(--phase-glow) 39%,#213748)}
+.hub-roomfinder-card[data-phase=record]{--phase-glow:#f5c17e}
+.hub-roomfinder-card[data-phase=review]{--phase-glow:#bcb6f1}
+.hub-roomfinder-dept{display:flex;align-items:center;gap:.45rem;color:var(--phase-glow);font-size:.68rem;min-height:1.4rem;text-transform:uppercase;letter-spacing:.12em;font-weight:750}
+.hub-roomfinder-dept i{width:.36rem;height:.36rem;border-radius:50%;background:currentColor;box-shadow:0 0 .55rem currentColor}
+.hub-roomfinder a:focus-visible,.hub-roomfinder button:focus-visible,.hub-roomfinder input:focus-visible,.hub-roomfinder-resume:focus-visible{outline:2px solid var(--finder-teal,#8beee1);outline-offset:3px}
+.hub-roomfinder-empty{display:flex;gap:1rem;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:1.25rem 1rem;border:1px solid #41616e;border-radius:.8rem;background:#10232e;color:#e6f3f3}
+.hub-roomfinder-resume{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.6rem;max-width:29rem;margin-top:1rem;padding:.62rem .7rem;border:1px solid #39616b;border-radius:.7rem;background:#12303a;color:#ddf1ed}
+.hub-roomfinder-resume small{color:#94e7d9;letter-spacing:.07em;font-weight:750;font-size:.61rem}
+.hub-roomfinder-resume span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:590px){.hub-roomfinder-head{align-items:stretch;flex-direction:column;gap:.7rem}.hub-roomfinder-search{flex:auto;width:100%}.hub-roomfinder-phases button{padding:.25rem .57rem}}
+@media(prefers-reduced-motion:reduce){.hub-roomfinder *{transition:none!important}}
+@media(max-width:520px){.hub-guest-pill{display:inline-flex;align-items:center;min-height:2.5rem;margin-inline-start:auto}}
+
+/* Reinstate the previously selected illustrated two-shot; do not use the
+   experimental mesh as the default Studio hero. */
+.hub-restored-hero{width:100%;overflow:hidden;border-radius:.85rem;aspect-ratio:1672/941;background:#081d28}
+.hub-restored-hero img{display:block;width:100%;height:auto;object-fit:cover}
+@media(max-width:520px){.hub-restored-hero{border-radius:.65rem}}
