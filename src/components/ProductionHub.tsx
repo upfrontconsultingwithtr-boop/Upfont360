@@ -93,6 +93,12 @@ function HomePage() {
       <HubNav active="home" />
       <HubTelemetry />
       <section className="hub-hero hub-hero-hosts" aria-labelledby="home-hero-title">
+        <div className="hub-hero-signal" aria-label="Upfront 360 show format">
+          <span className="hub-signal-live"><i aria-hidden="true" /> LIVE DESK</span>
+          <span>NEWSROOM × PODCAST</span>
+          <span>PRIVATE REHEARSAL · EP. 01</span>
+          <span className="hub-signal-code">UPF / 360</span>
+        </div>
         <div className="hub-hero-story">
           <p className="hub-kicker">TWO PERSPECTIVES · ONE CONVERSATION</p>
           <h1 id="home-hero-title">Tiff &amp; Reco.<br /><em>Real life. Real talk.</em></h1>
