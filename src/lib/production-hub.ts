@@ -8,9 +8,10 @@ export const HUB_PAGES = [
   { id: 'director', label: 'Director Editor', eyebrow: 'DIRECT' },
   { id: 'digital-twin', label: 'Digital Twin Lab', eyebrow: 'PRIVATE LAB' },
   { id: 'topics', label: 'Topic Desk', eyebrow: 'PROGRAM' },
+  { id: 'voice-check', label: 'Voice Check', eyebrow: 'LISTEN' },
 ] as const
 
-export const EXTRA_PRODUCTION_ROOMS = ['dual-ai', 'guests', 'digital-twin', 'topics'] as const
+export const EXTRA_PRODUCTION_ROOMS = ['dual-ai', 'guests', 'digital-twin', 'topics', 'voice-check'] as const
 export type ExtraProductionRoom = typeof EXTRA_PRODUCTION_ROOMS[number]
 export function isExtraProductionRoom(id: string): id is ExtraProductionRoom {
   return EXTRA_PRODUCTION_ROOMS.some(room => room === id)
