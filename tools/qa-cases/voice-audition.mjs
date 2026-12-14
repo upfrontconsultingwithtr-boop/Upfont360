@@ -17,9 +17,12 @@ try{
   assert.equal(await p.locator('audio').count(),10)
   for(const id of [1,2,3,4,5,6,7,8,9,10]){
    await select.selectOption(String(id))
+   // Slow sub-two-second samples in headless screenshots/drawing.
+   // Cue 6 always exercises normal-speed audio and the same media clock.
+   if(id!==6)await p.locator('audio').nth(id-1).evaluate(el=>{el.playbackRate=.5})
    await play.click()
-   await p.waitForFunction(id=>document.querySelector('[data-playing="'+id+'"] canvas[data-avatar-motion=active]'),id)
-   assert.equal(await p.locator('audio').evaluateAll(audios=>audios.filter(audio=>!audio.paused).length),1)
+   await p.waitForFunction(id=>document.querySelector('[data-playing="'+id+'"] canvas[data-avatar-motion=active]')&&
+    [...document.querySelectorAll('audio')].filter(audio=>!audio.paused).length===1,id,{timeout:12000}).catch(err=>{throw new Error('No animated frame for cue '+id+' at width '+width,{cause:err})})
    if(id===2){
     const a=p.locator('audio').nth(1)
     await a.evaluate(el=>{el.currentTime=.50})
@@ -27,7 +30,13 @@ try{
     await a.evaluate(el=>{el.currentTime=1.18})
     await p.waitForFunction(()=>document.querySelector('[data-playing="2"] canvas[data-avatar-motion=active]'))
    }
-   await p.getByRole('button',{name:'Pause stage',exact:true}).click()
+   // A sub-second sample may finish between rendered frames and the
+   // next browser action. Only pause if it has not already ended.
+   if(id===2){
+    await p.locator('audio').nth(1).evaluate(el=>{el.playbackRate=.5})
+    await p.getByRole('button',{name:'Pause stage',exact:true}).click()
+    assert.equal(await p.locator('audio').nth(1).evaluate(el=>el.paused),true)
+   }else await p.locator('audio').nth(id-1).evaluate(el=>el.pause())
    await p.waitForFunction(()=>document.querySelector('[data-playing=none] canvas:not([data-avatar-motion=active])'))
   }
   await p.getByRole('button',{name:'Speaker close-up'}).click()

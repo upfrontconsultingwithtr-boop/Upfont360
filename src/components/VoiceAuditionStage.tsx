@@ -1,8 +1,7 @@
 'use client'
-import {useEffect,useRef,useState} from 'react'
+import {useCallback,useRef,useState} from 'react'
 import dynamic from 'next/dynamic'
 import {auditionSignal,type AuditionHost} from '@/lib/voice-audition'
-import type {VoiceLipSyncState} from '@/lib/voice-lip-sync'
 
 const Stage=dynamic(()=>import('./Stage'),{ssr:false})
 type Cue={id:number;host:AuditionHost;speaker:string;file:string;text:string;note:string}
@@ -15,33 +14,22 @@ export default function VoiceAuditionStage({cues}:{cues:readonly Cue[]}){
  const [playing,setPlaying]=useState<number>()
  const [focus,setFocus]=useState(false)
  const [notice,setNotice]=useState('')
- const [speech,setSpeech]=useState<{host:AuditionHost;signal:VoiceLipSyncState}>()
  const chosen=cues.find(cue=>cue.id===selected)
- useEffect(()=>{
-  const cue=cues.find(cue=>cue.id===playing)
+ const readSpeech=useCallback(()=>{
+  const id=requested.current
+  const cue=cues.find(cue=>cue.id===id)
   const audio=cue&&players.current[cue.id]
-  if(!cue||!audio)return
-  let frame=0
-  let last=-Infinity
-  const run=(time:number)=>{
-   if(audio.paused||audio.ended)return
-   if(time-last>=29){
-    last=time
-    setSpeech(audio.seeking||audio.readyState<2?undefined:{host:cue.host,signal:auditionSignal(cue.id,audio.currentTime,audio.duration)})
-   }
-   frame=requestAnimationFrame(run)
-  }
-  frame=requestAnimationFrame(run)
-  return ()=>cancelAnimationFrame(frame)
- },[playing,cues])
+  if(!cue||!audio||audio.paused||audio.ended||audio.seeking||audio.readyState<2)return undefined
+  return {host:cue.host,signal:auditionSignal(cue.id,audio.currentTime,audio.duration)}
+ },[cues])
  function choose(id:number){
   requested.current=id
-  setSelected(id);setPlaying(undefined);setSpeech(undefined);setNotice('')
+  setSelected(id);setPlaying(undefined);setNotice('')
   for(const [key,audio] of Object.entries(players.current))if(Number(key)!==id)audio.pause()
  }
  function stop(id:number){
   if(requested.current!==id)return
-  setPlaying(undefined);setSpeech(undefined)
+  setPlaying(undefined)
  }
  async function toggle(){
   const audio=players.current[selected]
@@ -59,7 +47,7 @@ export default function VoiceAuditionStage({cues}:{cues:readonly Cue[]}){
     <button type="button" onClick={()=>setFocus(v=>!v)} aria-pressed={focus} className="rounded-md border border-teal-200/30 px-3 py-1.5 text-xs font-semibold text-[#aef5ed]">Speaker close-up</button>
    </div>
    <div className="relative aspect-video" aria-label="Illustrated cast preview" data-playing={playing??'none'}>
-    <Stage frame={null} camera={focus?(chosen?.host==='reco'?'closeup-reco':'closeup-tiff'):'wide'} width={960} height={540} broadcast naturalPerformance avatarSpeech={speech}/>
+    <Stage frame={null} camera={focus?(chosen?.host==='reco'?'closeup-reco':'closeup-tiff'):'wide'} width={720} height={405} broadcast readAuditionSpeech={readSpeech}/>
    </div>
    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-t border-teal-200/15 p-3" aria-label="Stage playback">
     <label className="min-w-0 text-xs text-[#e3f5f2]">Voice cue
@@ -82,7 +70,7 @@ export default function VoiceAuditionStage({cues}:{cues:readonly Cue[]}){
       onPlay={()=>choose(cue.id)}
       onPlaying={()=>{if(requested.current===cue.id)setPlaying(cue.id)}}
       onPause={()=>stop(cue.id)} onEnded={()=>stop(cue.id)} onWaiting={()=>stop(cue.id)}
-      onError={()=>stop(cue.id)} onSeeking={()=>{if(requested.current===cue.id)setSpeech(undefined)}}
+      onError={()=>stop(cue.id)}
       onSeeked={e=>{if(requested.current===cue.id&&!e.currentTarget.paused)setPlaying(cue.id)}}/>
     </article>)}
    </div>

@@ -22,6 +22,7 @@ interface StageProps {
   onCapturedFrame?: () => void
   canvasRef?: RefObject<HTMLCanvasElement>
   avatarSpeech?: { host: 'tiff' | 'reco'; signal: VoiceLipSyncState }
+  readAuditionSpeech?: () => StageProps['avatarSpeech']
   soloHost?: 'tiff' | 'reco'
   cinematic?: CinematicFrame
   naturalPerformance?: boolean
@@ -745,7 +746,7 @@ function drawBroadcastCaption(ctx:CanvasRenderingContext2D, frame:DirectorFrame|
 }
 
 export default function Stage({
-  frame,camera,isRecording=false,liveFeeds,broadcast=false,showCaptions=false,suspended=false,avatarSpeech,soloHost,cinematic,naturalPerformance=false,onAssetState,onCapturedFrame,canvasRef:forwardedCanvasRef,
+  frame,camera,isRecording=false,liveFeeds,broadcast=false,showCaptions=false,suspended=false,avatarSpeech,readAuditionSpeech,soloHost,cinematic,naturalPerformance=false,onAssetState,onCapturedFrame,canvasRef:forwardedCanvasRef,
 }: StageProps) {
   const width=960
   const height=540
@@ -754,9 +755,9 @@ export default function Stage({
   const portraitImageRef=useRef<HTMLImageElement|null>(null)
   const [assetState,setAssetState]=useState<'loading'|'ready'|'failed'>('loading')
   useEffect(()=>{onAssetState?.(assetState)},[assetState,onAssetState])
-  const current=useRef({frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost,cinematic,naturalPerformance})
+  const current=useRef({frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,readAuditionSpeech,soloHost,cinematic,naturalPerformance})
 
-  useEffect(() => { current.current={frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost,cinematic,naturalPerformance} })
+  useEffect(() => { current.current={frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,readAuditionSpeech,soloHost,cinematic,naturalPerformance} })
   useEffect(() => {
     const image=new Image()
     image.onload=()=>{portraitImageRef.current=image;setAssetState('ready')}
@@ -791,7 +792,8 @@ export default function Stage({
     const loop=(time:number)=>{
       frameId=requestAnimationFrame(loop)
       if (time-last<31 && last) return
-      const data=current.current
+      const controls=current.current
+      const data=controls.readAuditionSpeech?{...controls,avatarSpeech:controls.readAuditionSpeech()}:controls
       const dt=last?time-last:33
       if(!rigStarted)rigStarted=time
       const factor=data.cinematic?.look.camera==='cut'?1:Math.min(1,1-Math.exp(-dt/120))
