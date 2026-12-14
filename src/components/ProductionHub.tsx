@@ -30,7 +30,7 @@ function HubNav({ active }: { active: HubPageId }) {
 }
 
 function HubTelemetry() {
-  return <div className="hub-telemetry" aria-label="Production status"><span className="telemetry-live"><i /> PRIVATE MODE</span><span><strong>12</strong> TOPIC LANES</span><span><strong>06</strong> SCENE BEATS</span><span><strong>LOCAL</strong> MEDIA VAULT</span><span className="telemetry-sync">CLOUD SYNC <b>OFF</b></span></div>
+  return <div className="hub-telemetry" aria-label="Production status"><span className="telemetry-live"><i /> PRIVATE MODE</span><span className="telemetry-review"><i /> LIVE BUILD · SHARED REVIEW</span><span><strong>12</strong> TOPIC LANES</span><span><strong>06</strong> SCENE BEATS</span><span><strong>LOCAL</strong> MEDIA VAULT</span><span className="telemetry-sync">CLOUD SYNC <b>OFF</b></span></div>
 }
 
 function PageFrame({ active, children, title, intro }: { active: HubPageId; children: React.ReactNode; title: string; intro: string }) {
