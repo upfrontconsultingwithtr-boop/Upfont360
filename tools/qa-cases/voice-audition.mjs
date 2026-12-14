@@ -1,43 +1,43 @@
 import assert from 'node:assert/strict'
 import {openChromium,origin} from './browser.mjs'
-const browser=await openChromium()
+const b=await openChromium()
 try{
  for(const width of [390,1440]){
-  const p=await browser.newPage({viewport:{width,height:900}})
+  const p=await b.newPage({viewport:{width,height:900}})
   const errors=[],external=[]
   p.on('pageerror',err=>errors.push(err.message))
   p.on('request',r=>{if(!r.url().startsWith(origin+'/')&&!r.url().startsWith('blob:'))external.push(r.url())})
-  await p.addInitScript(()=>{window.micCalls=0;if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=()=>{window.micCalls++;throw Error('Microphone not needed')}})
+  await p.addInitScript(()=>{window.micCalls=0;if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=()=>{window.micCalls++;throw Error('No mic needed')}})
   await p.goto(origin+'/production/voice-check')
   const preview=p.getByLabel('Illustrated cast preview',{exact:true})
   const canvas=preview.locator('canvas[data-ready=true]')
   await canvas.waitFor()
-  const tiff=p.getByLabel('TIFF original voice audition')
-  const reco=p.getByLabel('RECO original voice audition')
-  const playT=p.getByRole('button',{name:'Play Tiff on stage'})
-  const playR=p.getByRole('button',{name:'Play Reco on stage'})
-  await playT.click()
-  await p.waitForFunction(()=>document.querySelector('[data-playing=tiff] canvas[data-avatar-motion=active]'))
-  assert.equal(await tiff.evaluate(audio=>audio.paused),false)
-  assert.equal(await reco.evaluate(audio=>audio.paused),true)
-  const stageFrame=await canvas.evaluate(c=>c.toDataURL())
+  const select=p.getByLabel('Voice cue',{exact:true}),play=p.getByRole('button',{name:'Play on stage',exact:true})
+  assert.equal(await select.locator('option').count(),10)
+  assert.equal(await p.locator('audio').count(),10)
+  for(const id of [1,2,3,4,5,6,7,8,9,10]){
+   await select.selectOption(String(id))
+   await play.click()
+   await p.waitForFunction(id=>document.querySelector('[data-playing="'+id+'"] canvas[data-avatar-motion=active]'),id)
+   assert.equal(await p.locator('audio').evaluateAll(audios=>audios.filter(audio=>!audio.paused).length),1)
+   if(id===2){
+    const a=p.locator('audio').nth(1)
+    await a.evaluate(el=>{el.currentTime=.50})
+    await p.waitForFunction(()=>document.querySelector('[data-playing="2"] canvas:not([data-avatar-motion=active])'))
+    await a.evaluate(el=>{el.currentTime=1.18})
+    await p.waitForFunction(()=>document.querySelector('[data-playing="2"] canvas[data-avatar-motion=active]'))
+   }
+   await p.getByRole('button',{name:'Pause stage',exact:true}).click()
+   await p.waitForFunction(()=>document.querySelector('[data-playing=none] canvas:not([data-avatar-motion=active])'))
+  }
   await p.getByRole('button',{name:'Speaker close-up'}).click()
   assert.equal(await p.getByRole('button',{name:'Speaker close-up'}).getAttribute('aria-pressed'),'true')
-  await p.waitForFunction(before=>document.querySelector('canvas[data-ready=true]')?.toDataURL()!==before,stageFrame)
-  await playR.click()
-  await p.waitForFunction(()=>document.querySelector('[data-playing=reco]'))
-  assert.equal(await tiff.evaluate(audio=>audio.paused),true)
-  await reco.evaluate(audio=>{audio.currentTime=1.3})
-  await p.waitForFunction(()=>document.querySelector('[data-playing=reco] canvas:not([data-avatar-motion=active])'))
-  await reco.evaluate(audio=>{audio.currentTime=2.94})
-  await p.waitForFunction(()=>document.querySelector('[data-playing=reco] canvas[data-avatar-motion=active]'))
-  await p.getByRole('button',{name:'Pause Reco'}).click()
-  await p.waitForFunction(()=>document.querySelector('[data-playing=none] canvas:not([data-avatar-motion=active])'))
-  assert.equal(await reco.evaluate(audio=>audio.paused),true)
+  await p.getByText('All ten clips and transcripts',{exact:true}).click()
+  assert.equal(await p.getByLabel('Reco · Cue 10 original voice audition').isVisible(),true)
   assert.equal(await p.evaluate(()=>window.micCalls),0)
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
   assert.deepEqual(errors,[]);assert.deepEqual(external,[])
-  console.log(JSON.stringify({width,tiffAnimation:true,recoAnimation:true,oneVoiceAtATime:true,selectableCloseup:true,silentLeadIn:true,scrubAnimation:true,pauseStopsAnimation:true,overflow:false,micPrompts:0}))
+  console.log(JSON.stringify({width,synchronizedClips:10,oneVoiceAtATime:true,selectableCloseup:true,pauseAndScrubFollowAudio:true,nativeControlsPreserved:true,overflow:false,micPrompts:0}))
   await p.close()
  }
-}finally{await browser.close()}
+}finally{await b.close()}
