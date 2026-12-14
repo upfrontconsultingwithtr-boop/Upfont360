@@ -183,6 +183,7 @@ export default function ProductionHub({ page }: { page: HubPageId }) {
   if (page === 'live-avatar') return <ProductionRoom room="live-avatar" />
   if (page === 'episodes') return <ProductionRoom room="episodes" />
   if (page === 'director') return <ProductionRoom room="director" />
+  if (page === 'voice-check') return <VoiceCheckPage />
   if (page === 'digital-twin') return <PageFrame active="digital-twin" title="Digital Twin Lab" intro="Manage the private performance engine that powers Tiff, Reco, shared chemistry, and authorized guest counterparts."><DigitalTwinLab /></PageFrame>
   if (page === 'guests') return <GuestPage />
   if (page === 'topics') return <TopicPage />
