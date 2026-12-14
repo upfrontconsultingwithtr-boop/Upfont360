@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { DIRECTOR_STORAGE_KEY, readDirectorDraft } from '@/lib/episode-pilot-scene'
 import dynamic from 'next/dynamic'
 import GuestRoster from './GuestRoster'
 const Studio=dynamic(()=>import('./Studio'))
@@ -23,7 +24,7 @@ function HubNav({ active }: { active: HubPageId }) {
           <a key={page.id} className={active === page.id ? 'active' : ''} href={pageHref(page.id)}>{page.label}</a>
         ))}
       </nav>
-      <a className="hub-guest-pill" href="/?page=guests">+ GUEST</a>
+      <a className="hub-guest-pill" href={pageHref('guests')}>+ GUEST</a>
     </header>
   )
 }
@@ -36,7 +37,57 @@ function PageFrame({ active, children, title, intro }: { active: HubPageId; chil
   return <main className="hub-page"><HubNav active={active} /><HubTelemetry /><section className="hub-page-heading"><p className="hub-kicker">{HUB_PAGES.find(page => page.id === active)?.eyebrow} · PRIVATE PRODUCTION HUB</p><h1>{title}</h1><p>{intro}</p></section>{children}</main>
 }
 
+type Lane = 'all' | 'prepare' | 'record' | 'review'
+const homeRooms = {
+  'dual-ai': { lane:'record', label:'Soundstage', copy:'Stage a two-host show from your script and assigned voices.', words:'rehearse camera' },
+  'host-record': { lane:'record', label:'Co-host booth', copy:'Record on set while your co-host’s AI counterpart responds.', words:'cohost solo partner mic' },
+  'live-avatar': { lane:'record', label:'Performance', copy:'Read to the mic and preview your host portrait’s response.', words:'voice microphone' },
+  'director': { lane:'prepare', label:'Rundown', copy:'Write dialogue and set the shots, pacing, and reactions.', words:'script camera scenes captions' },
+  'guests': { lane:'prepare', label:'Backstage', copy:'Plan guest appearances, record clips, and track permission.', words:'green room consent' },
+  'topics': { lane:'prepare', label:'Editorial', copy:'Save source notes and bring your next story into Director.', words:'reporting news research' },
+  'episodes': { lane:'review', label:'Episode vault', copy:'Open your saved takes, trim a cut, and export it.', words:'edit bay rough cut video download' },
+  'digital-twin': { lane:'review', label:'Cast lab', copy:'Review cast profiles and manage private reference media.', words:'host likeness assets voice' },
+} as const
+const phaseLabels: Record<Lane, string> = { all:'All rooms', prepare:'Plan', record:'Record', review:'Review' }
+function RoomFinder(){
+  const [phase,setPhase]=useState<Lane>('all')
+  const [query,setQuery]=useState('')
+  const tokens=query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const pages=HUB_PAGES.filter((p):p is typeof p & { id:keyof typeof homeRooms }=>p.id!=='home')
+  const shown=pages.filter(page=>{
+    const room=homeRooms[page.id]
+    const text=[page.label,room.label,room.copy,room.words].join(' ').toLowerCase()
+    return (phase==='all'||phase===room.lane)&&tokens.every(t=>text.includes(t))
+  })
+  return <section className="hub-section hub-roomfinder" id="production-rooms" aria-labelledby="roomfinder-title">
+    <div className="hub-roomfinder-head">
+     <div className="hub-section-head"><p className="hub-kicker">THE PRODUCTION FLOOR</p><h2 id="roomfinder-title">Find your room.</h2></div>
+     <label className="hub-roomfinder-search"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="5.75"/><path d="m15 15 5 5"/></svg><span className="sr-only">Find a studio room</span><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search by room or task" autoComplete="off"/></label>
+    </div>
+    <div className="hub-roomfinder-toolbar">
+     <div role="group" aria-label="Production phase" className="hub-roomfinder-phases">{(Object.keys(phaseLabels) as Lane[]).map(id=><button type="button" key={id} aria-pressed={phase===id} onClick={()=>setPhase(id)}>{phaseLabels[id]}</button>)}</div>
+     <p role="status">{shown.length} of {pages.length} rooms</p>
+    </div>
+    {shown.length?<nav className="hub-card-grid" aria-label="Production room directory">{shown.map((page)=>{
+       const room=homeRooms[page.id]
+       return <a className="hub-card hub-roomfinder-card" data-phase={room.lane} href={pageHref(page.id)} key={page.id}><span className="hub-roomfinder-dept"><i aria-hidden="true"/>{room.label}</span><h3>{page.label}</h3><p>{room.copy}</p><span className="hub-card-arrow" aria-hidden="true">↗</span></a>
+    })}</nav>:<div className="hub-roomfinder-empty"><strong>No matching rooms.</strong><button type="button" className="hub-secondary" onClick={()=>{setPhase('all');setQuery('')}}>Reset room search</button></div>}
+  </section>
+}
+
 function HomePage() {
+  const [restoredArt,setRestoredArt]=useState(true)
+  const [draft,setDraft]=useState<string|null>(null)
+  useEffect(()=>{
+    const refresh=()=>{try {
+      const raw=localStorage.getItem(DIRECTOR_STORAGE_KEY)
+      setDraft(raw?readDirectorDraft(JSON.parse(raw)).title:null)
+    }catch{setDraft(null)}}
+    refresh()
+    window.addEventListener('storage',refresh)
+    window.addEventListener('pageshow',refresh)
+    return()=>{window.removeEventListener('storage',refresh);window.removeEventListener('pageshow',refresh)}
+  },[])
   return (
     <main className="hub-page">
       <HubNav active="home" />
@@ -50,26 +101,23 @@ function HomePage() {
             <a className="hub-primary" href={pageHref('dual-ai')}>Step into the studio <span>→</span></a>
             <a className="hub-secondary" href="#production-rooms">Explore the rooms</a>
           </div>
+          {draft&&<a className="hub-roomfinder-resume" href={pageHref('director')}><small>CONTINUE DRAFT</small><span>{draft}</span><b aria-hidden="true">↗</b></a>}
           <p className="hub-host-note">STEADY COURSE. STRONG SYSTEMS. <span>Always Tiff &amp; Reco.</span></p>
         </div>
         <figure className="hub-host-portrait">
-          <div className="hub-host-image-wrap" role="img" aria-label="Tiff and Reco together in their signature dark jackets and teal studio look">
+          {restoredArt?<div className="hub-restored-hero">
+            <img src="/upfront-illustrated-home.webp" alt="Illustrated Tiff and Reco seated together in the teal-and-gold Upfront 360° studio" fetchPriority="high" width="1672" height="941" onError={()=>setRestoredArt(false)}/>
+          </div>:<div className="hub-host-image-wrap" role="img" aria-label="Tiff and Reco together in their signature dark jackets and teal studio look">
             <span className="hub-host-tile hub-host-reco" aria-hidden="true"><span className="hub-host-name">RECO</span></span>
             <span className="hub-host-tile hub-host-tiff" aria-hidden="true"><span className="hub-host-name">TIFF</span></span>
-          </div>
+          </div>}
           <figcaption>
             <span className="hub-host-tagline">REAL NEWS. REAL PERSPECTIVES. REAL PEOPLE.</span>
             <span className="hub-host-show">UPFRONT 360° <span aria-hidden="true">✦</span></span>
           </figcaption>
         </figure>
       </section>
-      <section className="hub-section" id="production-rooms">
-        <div className="hub-section-head">
-          <p className="hub-kicker">YOUR PRODUCTION LANES</p>
-          <h2>Pick the room you need.</h2>
-        </div>
-        <div className="hub-card-grid">{HUB_PAGES.slice(1).map((page, index) => <a className="hub-card" href={pageHref(page.id)} key={page.id}><span className="hub-card-index">0{index + 1}</span><h3>{page.label}</h3><p>{page.id === 'episodes' ? 'Private pilots, finished episode files, and saved takes.' : page.id === 'dual-ai' ? 'Stage both host performances from the script and approved local audio.' : page.id === 'host-record' ? 'You or Reco perform while your AI counterpart stays in frame.' : page.id === 'live-avatar' ? 'Read from the script while the on-set host portrait responds to your mic.' : page.id === 'guests' ? 'Plan guest appearances, track consent, and capture clips locally.' : page.id === 'director' ? 'Meticulous control over dialogue, camera, mood, pacing, and captions.' : page.id === 'digital-twin' ? 'Store, preview, download, and remove private media references locally.' : 'Verify sources, shape a scene, and send the outline to Director Editor.'}</p><span className="hub-card-arrow">↗</span></a>)}</div>
-      </section>
+      <RoomFinder />
     </main>
   )
 }
