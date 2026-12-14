@@ -37,6 +37,29 @@ function PageFrame({ active, children, title, intro }: { active: HubPageId; chil
   return <main className="hub-page"><HubNav active={active} /><HubTelemetry /><section className="hub-page-heading"><p className="hub-kicker">{HUB_PAGES.find(page => page.id === active)?.eyebrow} · PRIVATE PRODUCTION HUB</p><h1>{title}</h1><p>{intro}</p></section>{children}</main>
 }
 
+function VoiceCheckPage() {
+  const cues = [
+    { speaker: 'TIFF', file: '/voice-check/tiff.mp3', text: "Hey guys, don't forget you bring your battery in for free test.", note: 'Original voice audition · cue 01' },
+    { speaker: 'RECO', file: '/voice-check/reco.mp3', text: "Hey, I'm pulling up to McDonald's.", note: 'Original voice audition · cue 02' },
+  ]
+  return <PageFrame active="voice-check" title="Voice Check" intro="Listen to the supplied original-voice audition clips before assigning a matched voice pack to a full episode.">
+    <section className="voice-check-page" aria-label="Original voice audition">
+      <div className="voice-check-callout">
+        <span className="voice-check-pulse" aria-hidden="true"><i /></span>
+        <div><strong>ORIGINAL VOICE AUDITION</strong><p>Two approved reference clips are live for listening. This page keeps the source honest: these are audition excerpts, not a fabricated conversation or a mismatched pilot render.</p></div>
+      </div>
+      <div className="voice-check-grid">
+        {cues.map(cue => <article className="voice-check-card" key={cue.speaker}>
+          <div className="voice-check-card-head"><span className="voice-check-speaker">{cue.speaker}</span><small>{cue.note}</small></div>
+          <p className="voice-check-transcript">“{cue.text}”</p>
+          <audio controls preload="metadata" src={cue.file} aria-label={cue.speaker + ' original voice audition'} />
+        </article>)}
+      </div>
+      <p className="voice-check-footnote">Next step: map reviewed cues to the correct rehearsal dialogue, then expand the pack to the complete five-cues-each set. Nothing here claims the voices are synthetic or that these clips are one recorded exchange.</p>
+    </section>
+  </PageFrame>
+}
+
 type Lane = 'all' | 'prepare' | 'record' | 'review'
 const homeRooms = {
   'dual-ai': { lane:'record', label:'Soundstage', copy:'Stage a two-host show from your script and assigned voices.', words:'rehearse camera' },
