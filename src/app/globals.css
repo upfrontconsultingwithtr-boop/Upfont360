@@ -64,7 +64,7 @@ body {
 .hub-brand small { color: #7d8797; font-size: .5rem; letter-spacing: .16em; margin-left: .2rem; }
 .hub-brand-mark { color: #69e0dc; font-size: 1.15rem; }
 .hub-links { display: flex; flex: 1; align-items: center; justify-content: center; gap: .25rem; overflow-x: auto; }
-.hub-links a { border: 1px solid transparent; border-radius: 999px; color: #8f98a8; font-size: .68rem; font-weight: 700; padding: .45rem .65rem; text-decoration: none; white-space: nowrap; }
+.hub-links a { border: 1px solid transparent; border-radius: 999px; color: #a9b2c0; font-size: .72rem; font-weight: 700; padding: .42rem .48rem; text-decoration: none; white-space: nowrap; }
 .hub-links a:hover, .hub-links a.active { border-color: rgba(105,224,220,.25); background: rgba(105,224,220,.08); color: #69e0dc; }
 .hub-guest-pill { border: 1px solid rgba(212,168,83,.4); border-radius: 999px; color: #e0bd71; font-size: .65rem; font-weight: 800; padding: .48rem .7rem; text-decoration: none; white-space: nowrap; }
 .hub-hero { display: grid; grid-template-columns: minmax(0, 1fr) 360px; align-items: center; gap: 2rem; max-width: 1200px; margin: 0 auto; min-height: 540px; padding: 5rem clamp(1.25rem, 6vw, 5rem) 3rem; }
@@ -232,8 +232,8 @@ body {
 .production-meter::-webkit-meter-optimum-value { background:linear-gradient(90deg,#45bca4,#a4f4d3,#e8c281); }
 .production-meter::-moz-meter-bar { background:linear-gradient(90deg,#45bca4,#a4f4d3,#e8c281); }
 @media(max-width:600px){
- .hub-links { flex-wrap:wrap; overflow:visible; gap:.15rem .35rem; }
- .hub-links a { padding:.3rem .4rem; }
+ .hub-links { flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; gap:.35rem; scrollbar-width:thin; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; }
+ .hub-links a { flex:0 0 auto; padding:.48rem .58rem; font-size:.75rem; }
  .hub-orbit { width:184px; height:184px; }
  .hub-hero { gap:1.1rem; }
 }
@@ -246,10 +246,15 @@ body {
     flex: 1 0 100%;
     min-width: 0;
     justify-content: flex-start;
-    flex-wrap: wrap;
-    overflow: visible;
-    gap: .15rem .35rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    gap: .35rem;
   }
+  .hub-links a { flex: 0 0 auto; white-space: nowrap; }
   .hub-guest-pill { margin-left: auto; }
 }
 
@@ -262,7 +267,7 @@ body {
 }
 .hub-hero-hosts .hub-hero-story { max-width: 650px; }
 .hub-hero-hosts h1 {
-  font-size: clamp(2.65rem, 5.4vw, 5.35rem);
+  font-size: clamp(2.65rem, 4.8vw, 5rem);
   line-height: .99;
   letter-spacing: -.065em;
 }
