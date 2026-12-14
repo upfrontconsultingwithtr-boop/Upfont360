@@ -452,3 +452,69 @@ body {
 .hub-restored-hero{width:100%;overflow:hidden;border-radius:.85rem;aspect-ratio:1672/941;background:#081d28}
 .hub-restored-hero img{display:block;width:100%;height:auto;object-fit:cover}
 @media(max-width:520px){.hub-restored-hero{border-radius:.65rem}}
+
+
+/* Live-show hero treatment: make the landing page read like a real broadcast desk. */
+.hub-hero-signal {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  min-height: 2.2rem;
+  padding: .38rem .65rem;
+  border: 1px solid rgba(115, 213, 202, .22);
+  border-radius: .45rem;
+  background: linear-gradient(90deg, rgba(21, 58, 62, .78), rgba(11, 24, 31, .66) 58%, rgba(19, 30, 38, .72));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 12px 34px rgba(0,0,0,.16);
+  color: #a8c4c7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .56rem;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.hub-hero-signal > span { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+.hub-signal-live { color: #e6cc8c; }
+.hub-signal-live i { width: .42rem; height: .42rem; border-radius: 50%; background: #efb776; box-shadow: 0 0 12px rgba(239,183,118,.85); animation: hub-pulse 1.7s ease-in-out infinite; }
+.hub-signal-code { margin-left: auto; color: #7de5df; }
+.hub-hero-hosts::before { opacity: .74; }
+.hub-hero-story { position: relative; }
+.hub-hero-story::before {
+  position: absolute;
+  top: -.35rem;
+  left: -1.25rem;
+  width: 2px;
+  height: 8.8rem;
+  content: '';
+  background: linear-gradient(180deg, transparent, #e8c876 28%, #69e0dc 72%, transparent);
+  box-shadow: 0 0 18px rgba(105,224,220,.28);
+}
+.hub-hero-hosts h1 { text-wrap: balance; }
+.hub-host-portrait { transform: translateY(.1rem); }
+.hub-host-portrait::after {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  z-index: 3;
+  padding: .35rem .48rem;
+  border: 1px solid rgba(239,183,118,.55);
+  border-radius: .28rem;
+  background: rgba(7, 15, 21, .82);
+  color: #f0cf8a;
+  content: 'ON AIR  /  PRIVATE REHEARSAL';
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .5rem;
+  font-weight: 900;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  box-shadow: 0 5px 18px rgba(0,0,0,.25);
+}
+@media (max-width: 900px) {
+  .hub-hero-signal { overflow-x: auto; }
+  .hub-hero-story::before { display: none; }
+}
+@media (max-width: 520px) {
+  .hub-hero-signal { gap: .65rem; min-height: 2.55rem; padding-inline: .5rem; font-size: .48rem; }
+  .hub-signal-code { display: none !important; }
+  .hub-host-portrait::after { top: .9rem; right: .9rem; font-size: .42rem; }
+}
