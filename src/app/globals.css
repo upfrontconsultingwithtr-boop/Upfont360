@@ -518,3 +518,21 @@ body {
   .hub-signal-code { display: none !important; }
   .hub-host-portrait::after { top: .9rem; right: .9rem; font-size: .42rem; }
 }
+
+
+/* Voice Check: clear, honest listening surface for the supplied original clips. */
+.voice-check-page { max-width: 1060px; margin: 0 auto; padding: 1.25rem clamp(1.25rem, 6vw, 5rem) 5rem; }
+.voice-check-callout { display: flex; align-items: flex-start; gap: .85rem; padding: 1.05rem 1.15rem; border: 1px solid rgba(105,224,220,.24); border-radius: .75rem; background: linear-gradient(135deg, rgba(18,52,57,.76), rgba(11,18,28,.95)); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+.voice-check-callout strong { color: #e6c87e; font-size: .68rem; letter-spacing: .15em; }
+.voice-check-callout p { max-width: 700px; margin: .42rem 0 0; color: #aebfc7; line-height: 1.6; font-size: .82rem; }
+.voice-check-pulse { display: grid; place-items: center; width: 1.4rem; height: 1.4rem; flex: none; border: 1px solid rgba(239,183,118,.48); border-radius: 50%; background: rgba(239,183,118,.1); }
+.voice-check-pulse i { width: .42rem; height: .42rem; border-radius: 50%; background: #efb776; box-shadow: 0 0 12px rgba(239,183,118,.85); }
+.voice-check-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin-top: .85rem; }
+.voice-check-card { padding: 1.25rem; border: 1px solid rgba(255,255,255,.12); border-radius: .72rem; background: linear-gradient(145deg, rgba(20,36,49,.86), rgba(9,14,23,.96)); }
+.voice-check-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: .7rem; }
+.voice-check-speaker { color: #7de5df; font-size: .72rem; font-weight: 900; letter-spacing: .17em; }
+.voice-check-card-head small { color: #7f909e; font-size: .62rem; }
+.voice-check-transcript { min-height: 3.3rem; margin: 1rem 0 1.1rem; color: #eef4f2; font-size: 1.05rem; line-height: 1.55; }
+.voice-check-card audio { display: block; width: 100%; height: 2.3rem; accent-color: #69e0dc; }
+.voice-check-footnote { margin: 1rem 0 0; color: #8fa1ad; font-size: .72rem; line-height: 1.6; }
+@media (max-width: 680px) { .voice-check-grid { grid-template-columns: 1fr; } .voice-check-card-head { align-items: flex-start; flex-direction: column; gap: .25rem; } }
