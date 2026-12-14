@@ -47,6 +47,7 @@ const homeRooms = {
   'topics': { lane:'prepare', label:'Editorial', copy:'Save source notes and bring your next story into Director.', words:'reporting news research' },
   'episodes': { lane:'review', label:'Episode vault', copy:'Open your saved takes, trim a cut, and export it.', words:'edit bay rough cut video download' },
   'digital-twin': { lane:'review', label:'Cast lab', copy:'Review cast profiles and manage private reference media.', words:'host likeness assets voice' },
+  'voice-check': { lane:'review', label:'Voice check', copy:'Listen to approved original-voice audition clips before matching a full episode.', words:'audio voice listen cues' },
 } as const
 const phaseLabels: Record<Lane, string> = { all:'All rooms', prepare:'Plan', record:'Record', review:'Review' }
 function RoomFinder(){
