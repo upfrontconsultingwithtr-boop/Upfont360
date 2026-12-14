@@ -105,6 +105,8 @@ body {
 .hub-telemetry strong { color: #d8dee8; font-weight: 700; }
 .telemetry-live { color: #69e0dc; }
 .telemetry-live i { width: .38rem; height: .38rem; border-radius: 50%; background: #69e0dc; box-shadow: 0 0 9px #69e0dc; animation: hub-pulse 1.7s ease-in-out infinite; }
+.telemetry-review { color: #e4c77f; }
+.telemetry-review i { width: .34rem; height: .34rem; border-radius: 50%; background: #e4c77f; box-shadow: 0 0 9px rgba(228,199,127,.7); }
 .telemetry-sync { margin-left: auto; color: #8994a2; }
 .telemetry-sync b { color: #79d095; font-weight: 800; }
 .hub-brand-mark { animation: hub-pulse 2.8s ease-in-out infinite; }
