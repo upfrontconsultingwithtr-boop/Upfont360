@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process'
 
 const root=resolve('out')
 if(!existsSync(resolve(root,'index.html')))throw new Error('Run npm run build before browser QA.')
-const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'}
+const mime={'.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'}
 const server=createServer(async(req,res)=>{
   try {
     const path=decodeURIComponent(new URL(req.url,'http://localhost').pathname)
@@ -19,7 +19,7 @@ const server=createServer(async(req,res)=>{
     createReadStream(file).pipe(res)
   } catch {res.writeHead(404).end()}
 })
-const suites=['edit-bay','episode-hybrid','production-stage','voice-storage','production-rooms','production-navigation','studio-preflight','record-finish','guest-booth','cinematic-pipeline','host-performance','digital-twin']
+const suites=['edit-bay','episode-hybrid','production-stage','voice-storage','production-rooms','production-navigation','studio-preflight','record-finish','guest-booth','cinematic-pipeline','host-performance','digital-twin','voice-audition']
 const inputs=process.argv.slice(2)
 for(const name of inputs)if(!suites.includes(name))throw new Error('Unknown test: '+name)
 const selected=inputs.length?inputs:suites

@@ -8,6 +8,7 @@ const ProductionRoom=dynamic(()=>import('./ProductionRoom'))
 import { HUB_PAGES, productionHref, TOPIC_LANES, type HubPageId } from '@/lib/production-hub'
 import { EDITORIAL_PRINCIPLES, SCENE_BEATS, getSegmentBlueprint } from '@/lib/editorial-show-bible'
 import DigitalTwinLab from './DigitalTwinLab'
+import VoiceAuditionStage from './VoiceAuditionStage'
 
 const pageHref = productionHref
 
@@ -39,31 +40,21 @@ function PageFrame({ active, children, title, intro }: { active: HubPageId; chil
 
 function VoiceCheckPage() {
   const cues = [
-    { speaker: 'TIFF', file: '/voice-check/cue-01.mp3', text: "Hey guys, it’s Tiffany.", note: 'Original voice audition · cue 01' },
-    { speaker: 'RECO', file: '/voice-check/cue-02.mp3', text: "Hey, I’m pulling up to McDonald’s.", note: 'Original voice audition · cue 02' },
-    { speaker: 'TIFF', file: '/voice-check/cue-03.mp3', text: "Okay, so we don’t just have batteries.", note: 'Original voice audition · cue 03' },
-    { speaker: 'RECO', file: '/voice-check/cue-04.mp3', text: "Get up.", note: 'Original voice audition · cue 04' },
-    { speaker: 'TIFF', file: '/voice-check/cue-05.mp3', text: "Hey guys, don’t forget you bring your battery in for free test.", note: 'Original voice audition · cue 05' },
-    { speaker: 'RECO', file: '/voice-check/cue-06.mp3', text: "What you think I’m doing, man?", note: 'Original voice audition · cue 06' },
-    { speaker: 'TIFF', file: '/voice-check/cue-07.mp3', text: "Come on in and check them out.", note: 'Original voice audition · cue 07' },
-    { speaker: 'RECO', file: '/voice-check/cue-08.mp3', text: "Wake up.", note: 'Original voice audition · cue 08' },
-    { speaker: 'TIFF', file: '/voice-check/cue-09.mp3', text: "Save some money. Hope to see you soon.", note: 'Original voice audition · cue 09' },
-    { speaker: 'RECO', file: '/voice-check/cue-10.mp3', text: "I’ll be back.", note: 'Original voice audition · cue 10' },
+    { id: 1, host:'tiff' as const, speaker: 'TIFF', file: '/voice-check/cue-01.mp3', text: "Hey guys, it’s Tiffany.", note: 'Original voice audition · cue 01' },
+    { id: 2, host:'reco' as const, speaker: 'RECO', file: '/voice-check/cue-02.mp3', text: "Hey, I’m pulling up to McDonald’s.", note: 'Original voice audition · cue 02' },
+    { id: 3, host:'tiff' as const, speaker: 'TIFF', file: '/voice-check/cue-03.mp3', text: "Okay, so we don’t just have batteries.", note: 'Original voice audition · cue 03' },
+    { id: 4, host:'reco' as const, speaker: 'RECO', file: '/voice-check/cue-04.mp3', text: "Get up.", note: 'Original voice audition · cue 04' },
+    { id: 5, host:'tiff' as const, speaker: 'TIFF', file: '/voice-check/cue-05.mp3', text: "Hey guys, don’t forget you bring your battery in for free test.", note: 'Original voice audition · cue 05' },
+    { id: 6, host:'reco' as const, speaker: 'RECO', file: '/voice-check/cue-06.mp3', text: "What you think I’m doing, man?", note: 'Original voice audition · cue 06' },
+    { id: 7, host:'tiff' as const, speaker: 'TIFF', file: '/voice-check/cue-07.mp3', text: "Come on in and check them out.", note: 'Original voice audition · cue 07' },
+    { id: 8, host:'reco' as const, speaker: 'RECO', file: '/voice-check/cue-08.mp3', text: "Wake up.", note: 'Original voice audition · cue 08' },
+    { id: 9, host:'tiff' as const, speaker: 'TIFF', file: '/voice-check/cue-09.mp3', text: "Save some money. Hope to see you soon.", note: 'Original voice audition · cue 09' },
+    { id: 10, host:'reco' as const, speaker: 'RECO', file: '/voice-check/cue-10.mp3', text: "I’ll be back.", note: 'Original voice audition · cue 10' },
   ]
-  return <PageFrame active="voice-check" title="Voice Check" intro="Listen to the supplied original-voice audition clips before assigning a matched voice pack to a full episode.">
+  return <PageFrame active="voice-check" title="Voice Check" intro="Pick any of the ten original voice cues and see Tiff or Reco deliver it on the illustrated stage.">
     <section className="voice-check-page" aria-label="Original voice audition">
-      <div className="voice-check-callout">
-        <span className="voice-check-pulse" aria-hidden="true"><i /></span>
-        <div><strong>ORIGINAL VOICE AUDITION</strong><p>All ten supplied reference clips are live for listening—five from Tiff and five from Reco. This page keeps the source honest: these are audition excerpts, not a fabricated conversation or a mismatched pilot render.</p></div>
-      </div>
-      <div className="voice-check-grid">
-        {cues.map(cue => <article className="voice-check-card" key={cue.speaker}>
-          <div className="voice-check-card-head"><span className="voice-check-speaker">{cue.speaker}</span><small>{cue.note}</small></div>
-          <p className="voice-check-transcript">“{cue.text}”</p>
-          <audio controls preload="metadata" src={cue.file} aria-label={cue.speaker + ' original voice audition'} />
-        </article>)}
-      </div>
-      <p className="voice-check-footnote">This is the complete 10/10 reference pack: five Tiff cues and five Reco cues. Next step is matching reviewed clips to a rehearsal dialogue, not pretending these excerpts are one conversation. Nothing here claims the voices are synthetic or that these clips are one recorded exchange.</p>
+      <VoiceAuditionStage cues={cues}/>
+      <p className="voice-check-footnote">Ten original reference excerpts, five from each host. These are separate lines, not a conversation or generated speech. A full episode needs its own matched cues.</p>
     </section>
   </PageFrame>
 }
