@@ -63,7 +63,7 @@ export default function VoiceAuditionStage({cues}:{cues:readonly Cue[]}){
    </div>
    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-t border-teal-200/15 p-3" aria-label="Stage playback">
     <label className="min-w-0 text-xs text-[#e3f5f2]">Voice cue
-     <select value={selected} onChange={e=>{const id=Number(e.target.value); if(id!==selected){players.current[selected]?.pause();choose(id)}}} className="mt-1 block min-h-10 w-full rounded-md border border-teal-200/30 bg-[#122b31] px-2 text-xs text-white sm:text-sm">
+     <select aria-label="Voice cue" value={selected} onChange={e=>{const id=Number(e.target.value); if(id!==selected){players.current[selected]?.pause();choose(id)}}} className="mt-1 block min-h-10 w-full rounded-md border border-teal-200/30 bg-[#122b31] px-2 text-xs text-white sm:text-sm">
       {cues.map(cue=><option key={cue.id} value={cue.id}>{cueLabel(cue)}</option>)}
      </select>
     </label>

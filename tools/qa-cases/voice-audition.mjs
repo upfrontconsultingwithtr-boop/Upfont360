@@ -12,7 +12,7 @@ try{
   const preview=p.getByLabel('Illustrated cast preview',{exact:true})
   const canvas=preview.locator('canvas[data-ready=true]')
   await canvas.waitFor()
-  const select=p.getByLabel('Voice cue',{exact:true}),play=p.getByRole('button',{name:'Play on stage',exact:true})
+  const select=p.getByRole('combobox',{name:'Voice cue',exact:true}),play=p.getByRole('button',{name:'Play on stage',exact:true})
   assert.equal(await select.locator('option').count(),10)
   assert.equal(await p.locator('audio').count(),10)
   for(const id of [1,2,3,4,5,6,7,8,9,10]){
