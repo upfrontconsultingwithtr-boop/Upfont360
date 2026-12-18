@@ -36,6 +36,7 @@ interface StageProps {
   onCapturedFrame?: () => void
   canvasRef?: RefObject<HTMLCanvasElement>
   avatarSpeech?: { host: 'tiff' | 'reco'; signal: VoiceLipSyncState }
+  readAuditionSpeech?: () => StageProps['avatarSpeech']
   soloHost?: 'tiff' | 'reco'
   cinematic?: CinematicFrame
   naturalPerformance?: boolean
