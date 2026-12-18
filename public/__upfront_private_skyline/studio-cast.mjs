@@ -13,7 +13,7 @@ import {addCinematicLighting,configureCinematicRenderer,prepareCinematicMaterial
 // The broadcast host model is delivered as ordered binary parts so the live
 // repository can transfer the full GLB without truncating the asset.
 async function loadWardrobeAsset(){
- const parts=await Promise.all([1,2,3,4].map(async n=>{
+ const parts=await Promise.all([1,2,3,4,5].map(async n=>{
   const response=await fetch(`./wardrobe-fit.private.glb.part-${String(n).padStart(3,'0')}`)
   if(!response.ok)throw new Error(`Model part ${n} failed to load (${response.status})`)
   return new Uint8Array(await response.arrayBuffer())
