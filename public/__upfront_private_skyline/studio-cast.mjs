@@ -9,7 +9,21 @@ import {loadLikeness} from './multiview.mjs'
 import {voiceFace} from './studio-mouth.mjs'
 import {applyFrontWardrobe} from './projected.mjs'
 import {addCinematicLighting,configureCinematicRenderer,prepareCinematicMaterials} from './cinematic-lighting.mjs'
-const [asset,looks]=await Promise.all([new GLTFLoader().loadAsync('./wardrobe-fit.private.glb'),loadLikeness()])
+
+// The broadcast host model is delivered as ordered binary parts so the live
+// repository can transfer the full GLB without truncating the asset.
+async function loadWardrobeAsset(){
+ const parts=await Promise.all([1,2,3,4].map(async n=>{
+  const response=await fetch(`./wardrobe-fit.private.glb.part-${String(n).padStart(3,'0')}`)
+  if(!response.ok)throw new Error(`Model part ${n} failed to load (${response.status})`)
+  return new Uint8Array(await response.arrayBuffer())
+ }))
+ const bytes=new Uint8Array(parts.reduce((total,part)=>total+part.byteLength,0))
+ let offset=0
+ for(const part of parts){bytes.set(part,offset);offset+=part.byteLength}
+ return new Promise((resolve,reject)=>new GLTFLoader().parse(bytes.buffer,'./',resolve,reject))
+}
+const [asset,looks]=await Promise.all([loadWardrobeAsset(),loadLikeness()])
 const surfaceTexture=await new T.TextureLoader().loadAsync('./angles.private.png')
 surfaceTexture.colorSpace=T.SRGBColorSpace;surfaceTexture.flipY=false;surfaceTexture.anisotropy=4
 await applyFrontWardrobe(asset.scene,surfaceTexture)
