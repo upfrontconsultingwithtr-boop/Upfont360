@@ -66,6 +66,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
   const [cinematicLook,setCinematicLook]=useState(CINEMATIC_DEFAULT)
   const localCameras = useLiveCameras()
   const anyCamera = !!(localCameras.feeds.shared || localCameras.feeds.tiff || localCameras.feeds.reco)
+  const fitted3dActive=scene==='episode-pilot'&&castMode==='ai-duo'&&!anyCamera
   const [directorOpen, setDirectorOpen] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [libraryFocus, setLibraryFocus] = useState<string>()
@@ -792,6 +793,9 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
                   showCaptions={scene === 'episode-pilot' && showStageCaptions}
                   liveFeeds={localCameras.feeds}
                   cinematic={cinematic}
+                  skylineReview={fitted3dActive}
+                  skylineTime={playback.currentTime/1000}
+                  recoCap={true}
                   naturalPerformance={!!cinematic?.look.naturalMotion}
                   onAssetState={setStageStatus}
                   avatarSpeech={avatarSpeech}
