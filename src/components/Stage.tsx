@@ -1,15 +1,29 @@
 'use client'
+import {drawIllustratedCast,ILLUSTRATED_CAST_CAMERA} from '@/lib/illustrated-cast-motion'
+import {drawGraphicNovelDesk,drawGraphicNovelRoom} from '@/lib/graphic-novel-set'
 import {drawCinematicPackage} from '@/lib/cinematic-canvas'
 import type {CinematicFrame} from '@/lib/cinematic-package'
 import {performanceTarget,smoothPerformance,REST_POSE,type HostPose,type PerformanceHost} from '@/lib/host-performance'
 import { APPROVED_HOST_FRAMES } from '@/lib/approved-host-frames'
-import { useRef, useEffect, useState, type RefObject } from 'react'
+import { useRef, useEffect, useState, type RefObject, type MutableRefObject } from 'react'
 import { CameraShot } from '@/lib/types'
 import { DirectorFrame } from '@/lib/performance-director'
 import type { VoiceLipSyncState } from '@/lib/voice-lip-sync'
 import type { CameraFeeds } from '@/hooks/useLiveCameras'
+import {SKYLINE_FRAME,boundedSkylineDelivery,skylineJaw,skylineShot,type SkylineRenderer} from '@/lib/private-skyline'
+
+export type OfflineStageFrame={
+  frame:DirectorFrame|null; camera:CameraShot; avatarSpeech?:StageProps['avatarSpeech']; cinematic?:CinematicFrame;
+}
+export type OfflineStagePaint=(timeMs:number,input:OfflineStageFrame)=>void
 
 interface StageProps {
+  graphicNovel?:boolean
+  skylineReview?:boolean
+  skylineTime?:number
+  recoCap?:boolean
+  illustratedPreview?:Blob
+  offlinePaintRef?:MutableRefObject<OfflineStagePaint|null>
   frame: DirectorFrame | null
   camera: CameraShot
   width: number
@@ -22,7 +36,6 @@ interface StageProps {
   onCapturedFrame?: () => void
   canvasRef?: RefObject<HTMLCanvasElement>
   avatarSpeech?: { host: 'tiff' | 'reco'; signal: VoiceLipSyncState }
-  readAuditionSpeech?: () => StageProps['avatarSpeech']
   soloHost?: 'tiff' | 'reco'
   cinematic?: CinematicFrame
   naturalPerformance?: boolean
@@ -571,20 +584,23 @@ function portraitContour(name:PerformanceHost,left:number,top:number,w:number,h:
  cachedContours[name]={key,path}
  return path
 }
-function drawApprovedCast(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number, soloHost?: StageProps['soloHost'], poses?:Record<PerformanceHost,HostPose>) {
-  const cardH = h * 1.13
-  for (const [name, anchor] of [['tiff', 0.315], ['reco', 0.685]] as const) {
+const portraitLayout=(host:PerformanceHost,h:number,graphicNovel:boolean)=>({
+ anchor:host==='tiff'?(graphicNovel?.575:.315):(graphicNovel?.295:.685),
+ height:h*(graphicNovel?1.58:1.13),top:h*(graphicNovel?.023:.105),clip:h*(graphicNovel?.695:.634)
+})
+function drawApprovedCast(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number, soloHost?: StageProps['soloHost'], poses?:Record<PerformanceHost,HostPose>,graphicNovel=false) {
+  for (const name of ['tiff','reco'] as const) {
+    const {anchor,height:cardH,top,clip}=portraitLayout(name,h,graphicNovel)
     if(soloHost && name!==soloHost)continue
     const card = APPROVED_HOST_FRAMES[name]
     const srcX = img.naturalWidth * card.left
     const srcW = img.naturalWidth * (card.right - card.left)
     const cardW = cardH * srcW / img.naturalHeight
     const left = w * anchor - cardW / 2
-    const top = h * .105
     ctx.save()
     ctx.beginPath()
     // Stop below the front desk; don't draw a second set of feet beneath it.
-    ctx.rect(0, 0, w, h * .634)
+    ctx.rect(0, 0, w, clip)
     ctx.clip()
     const pose=poses?.[name]
     if(pose){
@@ -592,11 +608,21 @@ function drawApprovedCast(ctx: CanvasRenderingContext2D, img: HTMLImageElement, 
       ctx.rotate(pose.roll)
       ctx.translate(-w*anchor+pose.x,-h*.49+pose.y)
     }
-    ctx.clip(portraitContour(name,left,top,cardW,cardH))
+    const outline=portraitContour(name,left,top,cardW,cardH)
+    if(graphicNovel){
+      ctx.strokeStyle='#040a11';ctx.lineWidth=4;ctx.stroke(outline)
+      ctx.strokeStyle='#e2b27188';ctx.lineWidth=1.7;ctx.stroke(outline)
+    }
+    ctx.clip(outline)
     ctx.drawImage(img, srcX, 0, srcW, img.naturalHeight, left, top, cardW, cardH)
+    if(graphicNovel){
+      const color=ctx.createLinearGradient(left,top,left+cardW,top+cardH*.42)
+      color.addColorStop(0,'#ffae5b20');color.addColorStop(.49,'#ffb47714');color.addColorStop(1,'#00d4e334')
+      ctx.fillStyle=color;ctx.fillRect(left,top,cardW,cardH)
+    }
     if(pose){
       if(pose.blink>.08)paintBlink(ctx,img,name,srcX,srcW,left,top,cardW,cardH,pose.blink)
-      if(pose.mouth>.04)drawAvatarMouth(ctx,img,{host:name,signal:{weight:pose.mouth,energy:Math.max(.052,pose.energy),viseme:pose.viseme}},w,h)
+      if(pose.mouth>.04)drawAvatarMouth(ctx,img,{host:name,signal:{weight:pose.mouth,energy:Math.max(.052,pose.energy),viseme:pose.viseme}},w,h,graphicNovel)
     }
     ctx.restore()
   }
@@ -625,19 +651,19 @@ function paintBlink(ctx:CanvasRenderingContext2D,img:HTMLImageElement,host:Perfo
 
 // Calibrated over the approved public artwork. This is a lightweight,
  // audio-driven mouth layer, not a neural likeness renderer.
-function drawAvatarMouth(ctx:CanvasRenderingContext2D, img:HTMLImageElement, speech:NonNullable<StageProps['avatarSpeech']>, w:number,h:number) {
+function drawAvatarMouth(ctx:CanvasRenderingContext2D, img:HTMLImageElement, speech:NonNullable<StageProps['avatarSpeech']>, w:number,h:number,graphicNovel=false) {
   const {host,signal}=speech
   if(signal.viseme==='rest'||signal.energy<0.05||signal.weight<0.04)return false
   const card=APPROVED_HOST_FRAMES[host]
-  const cardH=h*1.13
+  const {height:cardH,anchor,top}=portraitLayout(host,h,graphicNovel)
   const cardW=cardH*img.naturalWidth*(card.right-card.left)/img.naturalHeight
-  const x=w*(host==='tiff'?.315:.685)+(host==='tiff'?.569-.5:.521-.5)*cardW
-  const y=h*.105+(host==='tiff'?.147:.128)*cardH
+  const x=w*anchor+(host==='tiff'?.569-.5:.521-.5)*cardW
+  const y=top+(host==='tiff'?.147:.128)*cardH
   const rounded=signal.viseme==='oh'||signal.viseme==='oo'||signal.viseme==='wq'
   const closed=signal.viseme==='mbp'
   const teeth=signal.viseme==='ee'||signal.viseme==='fv'||signal.viseme==='stk'||signal.viseme==='ch'
   const weight=Math.max(0,Math.min(1,signal.weight))
-  const a=(host==='tiff'?10.5:12)*(rounded?.68:signal.viseme==='ee'?1.16:1)
+  const a=(graphicNovel?1.31:1)*(host==='tiff'?10.5:12)*(rounded?.68:signal.viseme==='ee'?1.16:1)
   const opening=closed?.8:signal.viseme==='fv'?1.8:1.2+Math.min(1,weight*1.2)*(rounded?3.2:4.8)
   const upperLip=host==='tiff'?'#9c5555':'#6f3d32'
   ctx.save()
@@ -746,28 +772,73 @@ function drawBroadcastCaption(ctx:CanvasRenderingContext2D, frame:DirectorFrame|
 }
 
 export default function Stage({
-  frame,camera,isRecording=false,liveFeeds,broadcast=false,showCaptions=false,suspended=false,avatarSpeech,readAuditionSpeech,soloHost,cinematic,naturalPerformance=false,onAssetState,onCapturedFrame,canvasRef:forwardedCanvasRef,
+  graphicNovel=false,skylineReview=false,skylineTime=0,recoCap=true,illustratedPreview,offlinePaintRef,frame,camera,isRecording=false,liveFeeds,broadcast=false,showCaptions=false,suspended=false,avatarSpeech,soloHost,cinematic,naturalPerformance=false,onAssetState,onCapturedFrame,canvasRef:forwardedCanvasRef,
 }: StageProps) {
   const width=960
   const height=540
   const internalCanvasRef=useRef<HTMLCanvasElement>(null)
   const canvasRef=forwardedCanvasRef??internalCanvasRef
+  const backdropRef=useRef<HTMLImageElement|null>(null)
   const portraitImageRef=useRef<HTMLImageElement|null>(null)
+  const approvedDuoRef=useRef<HTMLImageElement|null>(null)
   const [assetState,setAssetState]=useState<'loading'|'ready'|'failed'>('loading')
-  useEffect(()=>{onAssetState?.(assetState)},[assetState,onAssetState])
-  const current=useRef({frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,readAuditionSpeech,soloHost,cinematic,naturalPerformance})
+  const [skylineAsset,setSkylineAsset]=useState<'loading'|'ready'|'failed'>('loading')
+  const bridge=useRef<HTMLIFrameElement>(null)
+  const renderer=useRef<SkylineRenderer|null>(null)
+  const stageAsset=skylineReview?skylineAsset:assetState
+  useEffect(()=>{onAssetState?.(stageAsset)},[stageAsset,onAssetState])
+  useEffect(()=>{
+    if(!skylineReview)return
+    let stopped=false
+    let timer=0
+    const expires=performance.now()+15000
+    setSkylineAsset('loading')
+    function look(){
+      if(stopped)return
+      try {
+        const w=bridge.current?.contentWindow as (Window&{upfrontSkyline?:SkylineRenderer})|null
+        if(w?.location.origin===location.origin&&w.upfrontSkyline?.render){renderer.current=w.upfrontSkyline;setSkylineAsset('ready');return}
+      }catch{}
+      if(performance.now()>=expires){setSkylineAsset('failed');return}
+      timer=window.setTimeout(look,80)
+    }
+    look()
+    return ()=>{stopped=true;window.clearTimeout(timer);renderer.current=null}
+  },[skylineReview])
+  const current=useRef({frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost,cinematic,naturalPerformance,skylineTime,recoCap})
 
-  useEffect(() => { current.current={frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,readAuditionSpeech,soloHost,cinematic,naturalPerformance} })
+  useEffect(() => { current.current={frame,camera,isRecording,liveFeeds,broadcast,showCaptions,avatarSpeech,soloHost,cinematic,naturalPerformance,skylineTime,recoCap} })
+  const artworkForReview=graphicNovel&&!isRecording&&!soloHost&&illustratedPreview
   useEffect(() => {
+    if(skylineReview)return
     const image=new Image()
-    image.onload=()=>{portraitImageRef.current=image;setAssetState('ready')}
-    image.onerror=()=>setAssetState('failed')
-    image.src='/tiff-reco-fullbody.webp'
-    return ()=>{image.onload=null;image.onerror=null}
-  },[])
+    const src=artworkForReview?URL.createObjectURL(artworkForReview):'/tiff-reco-fullbody.webp'
+    let active=true
+    setAssetState('loading')
+    backdropRef.current=null
+    portraitImageRef.current=null
+    approvedDuoRef.current=null
+    const load=(image:HTMLImageElement,url:string)=>new Promise<HTMLImageElement>((resolve,reject)=>{
+      image.onload=()=>resolve(image);image.onerror=reject;image.src=url
+    })
+    const duo=artworkForReview?null:new Image()
+    Promise.all([
+      load(image,src),
+      duo?load(duo,'/approved-duo-stage.png'):null,
+      artworkForReview?load(new Image(),'/review/after-hours-empty-set.webp').catch(()=>null):null,
+    ]).then(([host,loadedDuo,background])=>{
+      if(!active)return
+      portraitImageRef.current=host;backdropRef.current=background;setAssetState('ready')
+      approvedDuoRef.current=loadedDuo
+    },()=>{if(active)setAssetState('failed')})
+    return ()=>{
+      active=false
+      if(artworkForReview)URL.revokeObjectURL(src)
+    }
+  },[artworkForReview,skylineReview])
 
   useEffect(() => {
-    if (suspended) return
+    if (suspended||(skylineReview&&skylineAsset!=='ready')) return
     const canvas=canvasRef.current
     const ctx=canvas?.getContext('2d')
     if (!canvas||!ctx) return
@@ -784,32 +855,60 @@ export default function Stage({
     let lastPortrait:HTMLImageElement|null|undefined
     let lastSoloHost:StageProps['soloHost']
     let lastNatural=false
-    let rigStarted=0
+    let rigStarted:number|undefined
     const poses:Record<PerformanceHost,HostPose>={tiff:REST_POSE,reco:REST_POSE}
     let frameId=0
-    let last=0
+    let last:number|undefined
     let lastX=0,lastY=0,lastScale=1
-    const loop=(time:number)=>{
-      frameId=requestAnimationFrame(loop)
-      if (time-last<31 && last) return
-      const controls=current.current
-      const data=controls.readAuditionSpeech?{...controls,avatarSpeech:controls.readAuditionSpeech()}:controls
-      const dt=last?time-last:33
-      if(!rigStarted)rigStarted=time
+    let lastSkylinePose=''
+    const paint=(time:number,input?:OfflineStageFrame)=>{
+      const data=input?{...current.current,...input,avatarSpeech:input.avatarSpeech,cinematic:input.cinematic,liveFeeds:undefined,isRecording:false}:current.current
+      if(skylineReview){
+        const rig=renderer.current
+        if(!rig)throw new Error('The 3D stage is not ready.')
+        const articulation=(host:PerformanceHost)=>{
+          const voice=data.avatarSpeech?.host===host?data.avatarSpeech.signal:undefined
+          const pose=data.frame?.[host]
+          const shape=voice?.viseme??pose?.viseme
+          return {shape,jaw:skylineJaw(shape,voice?.weight??pose?.visemeWeight,!!voice||!!pose?.isSpeaking),delivery:boundedSkylineDelivery(pose?.headNod,pose?.headTilt),performance:{gesture:pose?.isSpeaking?Math.max(0,Math.min(1,pose.gestureProgress)):0,ack:pose?.isSpeaking?0:Math.max(0,Math.min(1,pose?.listenerIntensity??0))}}
+        }
+        const shot=skylineShot(data.camera),playTime=input?time/1000:data.skylineTime
+        const tiff=articulation('tiff'),reco=articulation('reco')
+        const tag=JSON.stringify([playTime,shot,tiff,reco,data.recoCap,data.showCaptions,data.frame?.captionText,data.cinematic?.phase])
+        if(!input&&tag===lastSkylinePose)return
+        lastSkylinePose=tag
+        const picture=rig.render({shot,time:playTime,tiff:tiff.jaw,reco:reco.jaw,tiffShape:tiff.shape,recoShape:reco.shape,tiffDelivery:tiff.delivery,recoDelivery:reco.delivery,tiffPerformance:tiff.performance,recoPerformance:reco.performance,recoCap:data.recoCap})
+        if(picture.width!==width||picture.height!==height)throw new Error('The 3D stage returned an unexpected picture size.')
+        ctx.drawImage(picture,0,0,width,height)
+        canvas.dataset.skylineShot=shot
+        if(data.cinematic)drawCinematicPackage(ctx,data.cinematic,width,height)
+        if(data.showCaptions&&data.cinematic?.phase!=='opening'&&data.cinematic?.phase!=='closing')drawBroadcastCaption(ctx,data.frame)
+        last=time
+        return
+      }
+      const dt=last===undefined?33:time-last
+      rigStarted??=time
       const factor=data.cinematic?.look.camera==='cut'?1:Math.min(1,1-Math.exp(-dt/120))
       last=time
       const phase=time/1000
       const portrait=portraitImageRef.current
+      const approvedDuo=approvedDuoRef.current
       if (lastPortrait!==portrait || lastSoloHost!==data.soloHost || lastNatural!==data.naturalPerformance) {
         lastPortrait=portrait
         lastSoloHost=data.soloHost
         lastNatural=data.naturalPerformance
         setContext.clearRect(0,0,width,height)
         foregroundContext.clearRect(0,0,width,height)
-        drawStudioBackground(setContext,width,height,false,0,false)
-        if(portrait&&!lastNatural)drawApprovedCast(setContext,portrait,width,height,data.soloHost)
-        const desk=lastNatural?foregroundContext:setContext
-        drawNewsDesk(desk,width,height);drawDeskProps(desk,width,height);drawDeskMicrophones(desk,width,height)
+        if(artworkForReview&&backdropRef.current)setContext.drawImage(backdropRef.current,0,0,width,height)
+        else if(approvedDuo)setContext.drawImage(approvedDuo,0,0,width,height)
+        else if(graphicNovel)drawGraphicNovelRoom(setContext)
+        else drawStudioBackground(setContext,width,height,false,0,false)
+        if(portrait&&!approvedDuo&&!lastNatural&&!artworkForReview)drawApprovedCast(setContext,portrait,width,height,data.soloHost,undefined,graphicNovel)
+        const desk=lastNatural||artworkForReview?foregroundContext:setContext
+        if(!approvedDuo){
+          if(graphicNovel)drawGraphicNovelDesk(desk,!!artworkForReview)
+          else {drawNewsDesk(desk,width,height);drawDeskProps(desk,width,height);drawDeskMicrophones(desk,width,height)}
+        }
       }
       const feeds=data.liveFeeds
       const cameras=Boolean(feeds?.shared||feeds?.tiff||feeds?.reco)
@@ -818,11 +917,13 @@ export default function Stage({
       const close=isTiff||isReco
       const fullInset=feeds?.shared || (isTiff?feeds?.tiff:isReco?feeds?.reco:undefined)
       const pushIn=close&&!fullInset
-      lastX+=(pushIn?(isTiff?width*0.185:-width*0.185)-lastX:-lastX)*factor
-      lastY+=((pushIn?height*0.132:0)-lastY)*factor
+      const anchor=artworkForReview?ILLUSTRATED_CAST_CAMERA[isTiff?'tiff':'reco']:portraitLayout(isTiff?'tiff':'reco',height,graphicNovel).anchor
+      const pan=artworkForReview?Math.max(-width*.057,Math.min(width*.057,width*(.5-anchor))):width*(.5-anchor)
+      lastX+=(pushIn?pan-lastX:-lastX)*factor
+      lastY+=((pushIn?height*(artworkForReview?.025:graphicNovel?.11:.132):0)-lastY)*factor
       const dolly=data.cinematic?.phase==='program'&&data.cinematic.look.camera==='dolly'&&!cameras
         ?Math.min(1,Math.max(0,(data.cinematic.elapsed-2500)/4200))*(pushIn?.085:.034):0
-      lastScale+=((pushIn?1.86:1)+dolly-lastScale)*factor
+      lastScale+=((pushIn?(artworkForReview?1.16:graphicNovel?1.54:1.86):1)+dolly-lastScale)*factor
       ctx.setTransform(1,0,0,1,0,0)
       ctx.fillStyle='#080e18'
       ctx.fillRect(0,0,width,height)
@@ -832,13 +933,14 @@ export default function Stage({
       ctx.translate(-width/2+lastX,-height/2+lastY)
       ctx.drawImage(set,0,0)
       let animated=false
-      if(portrait&&data.naturalPerformance){
+      if(portrait&&!approvedDuo&&(data.naturalPerformance||artworkForReview)){
         const currentSpeaker=data.avatarSpeech?.host??data.frame?.captionSpeaker
         for(const host of ['tiff','reco'] as const){
           const voice=data.avatarSpeech?.host===host?data.avatarSpeech.signal:undefined
           poses[host]=smoothPerformance(poses[host],performanceTarget(host,time-rigStarted,data.frame?.[host],voice,!!currentSpeaker&&currentSpeaker!==host),dt)
         }
-        drawApprovedCast(ctx,portrait,width,height,data.soloHost,poses)
+        if(artworkForReview)drawIllustratedCast(ctx,portrait,poses,width,height)
+        else drawApprovedCast(ctx,portrait,width,height,data.soloHost,poses,graphicNovel)
         ctx.drawImage(foreground,0,0)
         animated=!!data.avatarSpeech&&poses[data.avatarSpeech.host].mouth>.05
         const blink=data.soloHost?poses[data.soloHost].blink:Math.max(poses.tiff.blink,poses.reco.blink)
@@ -846,7 +948,7 @@ export default function Stage({
         if(canvas.dataset.performanceRig!==mode)canvas.dataset.performanceRig=mode
       }else{
         if(canvas.dataset.performanceRig)delete canvas.dataset.performanceRig
-        animated=!!(portrait && data.avatarSpeech && drawAvatarMouth(ctx,portrait,data.avatarSpeech,width,height))
+        animated=!!(portrait && data.avatarSpeech && drawAvatarMouth(ctx,portrait,data.avatarSpeech,width,height,graphicNovel))
       }
       if(data.avatarSpeech){if(canvas.dataset.avatarMotion!==(animated?'active':'rest'))canvas.dataset.avatarMotion=animated?'active':'rest'}
       else if(canvas.dataset.avatarMotion)delete canvas.dataset.avatarMotion
@@ -854,11 +956,11 @@ export default function Stage({
       if (cameras) {
         if (fullInset) drawCameraInset(ctx,fullInset,224,74,512,326,feeds?.shared?'TIFF & RECO':isTiff?'TIFF':'RECO')
         else if (!close && feeds) {
-          if (feeds.tiff) drawCameraInset(ctx,feeds.tiff,68,85,390,275,'TIFF')
-          if (feeds.reco) drawCameraInset(ctx,feeds.reco,502,85,390,275,'RECO')
+          if (feeds.tiff) drawCameraInset(ctx,feeds.tiff,graphicNovel?502:68,85,390,275,'TIFF')
+          if (feeds.reco) drawCameraInset(ctx,feeds.reco,graphicNovel?68:502,85,390,275,'RECO')
         }
       }
-      drawTallyLight(ctx,width,height,data.isRecording,phase)
+      if(!artworkForReview)drawTallyLight(ctx,width,height,data.isRecording,phase)
       if(data.cinematic){
         if(canvas.dataset.cinematicPhase!==data.cinematic.phase)canvas.dataset.cinematicPhase=data.cinematic.phase
         drawCinematicPackage(ctx,data.cinematic,width,height)
@@ -866,14 +968,28 @@ export default function Stage({
       if(data.showCaptions && data.cinematic?.phase!=='opening' && data.cinematic?.phase!=='closing') drawBroadcastCaption(ctx,data.frame)
       if(data.isRecording)onCapturedFrame?.()
     }
+    if(offlinePaintRef){
+      offlinePaintRef.current=paint
+      return ()=>{if(offlinePaintRef.current===paint)offlinePaintRef.current=null}
+    }
+    const loop=(time:number)=>{
+      frameId=requestAnimationFrame(loop)
+      if(last!==undefined&&time-last<31)return
+      try{paint(time)}catch(e){
+        if(!skylineReview)throw e
+        cancelAnimationFrame(frameId);setSkylineAsset('failed')
+      }
+    }
     frameId=requestAnimationFrame(loop)
     return ()=>cancelAnimationFrame(frameId)
-  },[canvasRef,suspended,onCapturedFrame])
+  },[canvasRef,suspended,onCapturedFrame,graphicNovel,artworkForReview,offlinePaintRef,skylineAsset,skylineReview])
 
   return (
     <div className="relative h-full w-full overflow-hidden">
-      <canvas ref={canvasRef} data-ready={assetState==='ready'} width={width} height={height} className="absolute inset-0 h-full w-full object-contain" aria-label="Upfront 360 broadcast stage" />
-      {assetState==='failed' && <p role="alert" className="absolute inset-x-0 bottom-0 bg-black/85 p-2 text-center text-xs text-red-300">The approved host artwork could not load. Reload the studio before recording.</p>}
+      {skylineReview&&<iframe ref={bridge} src={SKYLINE_FRAME} title="Upfront 360 fitted 3D stage" aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute h-px w-px opacity-0" />}
+      <canvas ref={canvasRef} data-ready={stageAsset==='ready'} data-set={skylineReview?'skyline':graphicNovel?'graphic-novel':'classic'} data-likeness={artworkForReview?'illustrated-review':'approved-duo'} data-review-backdrop={artworkForReview&&backdropRef.current?'after-hours':undefined} data-cast-order={graphicNovel?'reco-tiff':'tiff-reco'} width={width} height={height} className="absolute inset-0 h-full w-full object-contain" aria-label="Upfront 360 broadcast stage" />
+      {skylineReview&&skylineAsset!=='ready'&&<p role={skylineAsset==='failed'?'alert':'status'} className="absolute inset-x-0 bottom-0 bg-black/85 p-2 text-center text-xs text-amber-200">{skylineAsset==='failed'?'The fitted 3D stage could not load. Reload the studio to retry.':'Loading the fitted 3D broadcast stage…'}</p>}
+      {!skylineReview&&assetState==='failed' && <p role="alert" className="absolute inset-x-0 bottom-0 bg-black/85 p-2 text-center text-xs text-red-300">The approved host artwork could not load. Reload the studio before recording.</p>}
     </div>
   )
 }
