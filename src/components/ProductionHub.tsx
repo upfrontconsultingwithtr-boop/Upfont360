@@ -135,7 +135,7 @@ function HomePage() {
         </div>
         <figure className="hub-host-portrait">
           {restoredArt?<div className="hub-restored-hero">
-            <img src="/upfront-illustrated-home.webp" alt="Illustrated Tiff and Reco seated together in the teal-and-gold Upfront 360° studio" fetchPriority="high" width="1672" height="941" onError={()=>setRestoredArt(false)}/>
+            <img src="/approved-duo-stage.png" alt="Approved Tiff and Reco seated together in the Upfront 360° broadcast studio" fetchPriority="high" width="1672" height="941" onError={()=>setRestoredArt(false)}/>
           </div>:<div className="hub-host-image-wrap" role="img" aria-label="Tiff and Reco together in their signature dark jackets and teal studio look">
             <span className="hub-host-tile hub-host-reco" aria-hidden="true"><span className="hub-host-name">RECO</span></span>
             <span className="hub-host-tile hub-host-tiff" aria-hidden="true"><span className="hub-host-name">TIFF</span></span>
