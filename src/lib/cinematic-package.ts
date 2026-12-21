@@ -7,14 +7,16 @@ export const CINEMATIC_PRESETS=[
  {id:'after-hours',label:'After Hours',line:'Quiet, warm, and close',ink:'#1b0e1d',accent:'#d0a4e1',gold:'#f0bc85'},
  {id:'news-desk',label:'News Desk',line:'Clear, cool, and composed',ink:'#0b182e',accent:'#9ed5fa',gold:'#eff2fc'},
  {id:'overtime',label:'Overtime',line:'A louder sports treatment',ink:'#102218',accent:'#c2ee8c',gold:'#ffda8a'},
+ {id:'drama-cut',label:'Drama Cut',line:'Short-form AI drama pacing',ink:'#180b16',accent:'#ffb6c7',gold:'#ffe0aa'},
 ] as const
 export type CinematicPresetId=typeof CINEMATIC_PRESETS[number]['id']
 export type CinematicPackage={
  enabled:boolean; preset:CinematicPresetId; strap:string;
  opening:boolean; closing:boolean; hostIds:boolean; naturalMotion:boolean; camera:'dolly'|'cut';
+ format:'broadcast'|'vertical'; dramaBeats:boolean;
 }
 export const CINEMATIC_DEFAULT:CinematicPackage={
- enabled:false,preset:'signature',strap:'WITH TIFF & RECO',opening:true,closing:true,hostIds:true,naturalMotion:true,camera:'dolly',
+ enabled:false,preset:'signature',strap:'WITH TIFF & RECO',opening:true,closing:true,hostIds:true,naturalMotion:true,camera:'dolly',format:'broadcast',dramaBeats:false,
 }
 export const OPEN_MS=2200, CLOSE_MS=2350
 
@@ -27,6 +29,8 @@ export function readCinematicPackage(raw:unknown):CinematicPackage {
   opening:item.opening!==false,closing:item.closing!==false,hostIds:item.hostIds!==false,
   naturalMotion:item.naturalMotion!==false,
   camera:item.camera==='cut'?'cut':'dolly',
+  format:item.format==='vertical'?'vertical':'broadcast',
+  dramaBeats:item.dramaBeats===true || item.preset==='drama-cut',
  }
 }
 
