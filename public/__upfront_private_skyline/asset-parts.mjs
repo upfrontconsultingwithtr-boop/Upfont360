@@ -3,5 +3,6 @@ export async function loadChunkedAsset(baseUrl,count){
   if(!response.ok)throw new Error(`Asset part ${i+1} failed to load (${response.status})`)
   return response.arrayBuffer()
  })))
- const type=baseUrl.toLowerCase().endsWith('.png')?'image/png':'application/octet-stream'\n return URL.createObjectURL(new Blob(parts,{type}))
+ const type=baseUrl.toLowerCase().endsWith('.png')?'image/png':'application/octet-stream'
+ return URL.createObjectURL(new Blob(parts,{type}))
 }

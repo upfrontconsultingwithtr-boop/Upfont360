@@ -48,3 +48,62 @@ export async function loadLikeness(url=new URL('./',import.meta.url)){
    shader.uniforms.oralMap={value:relaxedMap}
    shader.vertexShader=shader.vertexShader.replace('#include <common>',`
       #include <common>
+      attribute vec2 reviewUv2;attribute vec2 primaryUv;attribute float primaryCore;varying vec2 identityUv;varying float faceMask;
+      attribute vec2 relaxedUV; attribute float relaxedWeight;
+      varying vec2 oralUv; varying float oralWeight;
+      attribute float reviewSide; attribute float identitySide; attribute float identityEdge;
+      varying vec2 reviewAngleUv;
+      varying float reviewBlend; varying float iSide; varying float iEdge;
+   `).replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      identityUv=primaryUv;faceMask=primaryCore;reviewAngleUv=reviewUv2;
+      reviewBlend=reviewSide;iSide=identitySide;iEdge=identityEdge;
+      oralUv=relaxedUV;oralWeight=relaxedWeight;
+   `)
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`
+      #include <common>
+      uniform sampler2D reviewAngleMap;uniform sampler2D primaryMap;uniform float primaryMix;varying vec2 identityUv;varying float faceMask;
+      uniform sampler2D oralMap;
+      varying vec2 oralUv; varying float oralWeight;
+      uniform float reviewGain; uniform float reviewOralGain;uniform float protectIdentity;
+      varying vec2 reviewAngleUv;
+      varying float reviewBlend; varying float iSide; varying float iEdge;
+    `).replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec3 newFace=texture2D(primaryMap,identityUv).rgb;
+      // The new reference is used only for the face interior. Its city
+      // backdrop cannot get baked into hair, ears, or the face outline.
+      diffuseColor.rgb=mix(diffuseColor.rgb,newFace*vec3(.90,.96,.99),faceMask*primaryMix);
+      vec4 reviewedAngle = texture2D(reviewAngleMap, reviewAngleUv);
+      // Preserve the front exactly; only the visible side region can be corrected.
+      float sideBlend=mix(reviewBlend,iSide,protectIdentity);
+      diffuseColor.rgb = mix(diffuseColor.rgb, reviewedAngle.rgb, clamp(reviewGain*sideBlend,0.0,1.0));
+      // Cyan from the source backdrop belongs at the rim, never through the hair.
+      float fringe=smoothstep(.018,.14,diffuseColor.b-diffuseColor.r)*smoothstep(.008,.10,diffuseColor.g-diffuseColor.r);
+      float shade=dot(diffuseColor.rgb,vec3(.26,.52,.22));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.09,.91,.77)*shade,fringe*iEdge*protectIdentity*.68);
+      vec3 lowerFace = texture2D(oralMap,oralUv).rgb;
+      diffuseColor.rgb = mix(diffuseColor.rgb,lowerFace,smoothstep(0.05,0.94,oralWeight)*reviewOralGain);
+    `)
+  }
+  mat.customProgramCacheKey=()=> 'upfront-tiff-reference-lock-v1'
+  group.add(new T.Mesh(g,mat))
+  const back=new T.Mesh(new T.SphereGeometry(1,36,22),new T.MeshBasicMaterial({color:name==='Tiff'?0x5a4437:0x201917}))
+  back.scale.set(name==='Tiff'?.069:.073,.113,.063);back.position.set(0,.013,-.083);group.add(back)
+  const curve=(x)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+  return {name,group,geo:g,base:item.basePointCount,gain,oralGain,protect,
+   setReference(on){
+    latest=name==='Tiff'&&on
+    fitMix.value=latest?1:0
+    return latest?refRest:initialRest
+   },
+   setViewAngle(legacy,enabled=true,relative=legacy,opening=0,strong=false){
+    const active=name==='Tiff'&&strong
+    protect.value=active?1:0
+    fitMix.value=latest?(relative>17?.82:1):0
+    if(active){const weights=tiffTextureWeights(relative,opening);gain.value=latest?0:weights.side;oralGain.value=latest?(1.0-weights.oral*.52):weights.oral}
+    else {gain.value=enabled?curve((legacy-8)/20):0;oralGain.value=1}
+   }}
+ }
+ return {make}
+}
