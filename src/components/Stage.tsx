@@ -825,8 +825,8 @@ export default function Stage({
     const duo=artworkForReview?null:new Image()
     Promise.all([
       load(image,src),
-      duo?load(duo,'/approved-duo-stage.png'):null,
-      artworkForReview?load(new Image(),'/review/after-hours-empty-set.webp').catch(()=>null):null,
+      duo?load(duo,'/approved-duo-stage.png').catch(()=>null):Promise.resolve(null),
+      artworkForReview?load(new Image(),'/review/after-hours-empty-set.webp').catch(()=>null):Promise.resolve(null),
     ]).then(([host,loadedDuo,background])=>{
       if(!active)return
       portraitImageRef.current=host;backdropRef.current=background;setAssetState('ready')
