@@ -16,7 +16,7 @@ export type CinematicPackage={
  format:'broadcast'|'vertical'; dramaBeats:boolean;
 }
 export const CINEMATIC_DEFAULT:CinematicPackage={
- enabled:false,preset:'signature',strap:'WITH TIFF & RECO',opening:true,closing:true,hostIds:true,naturalMotion:true,camera:'dolly',format:'broadcast',dramaBeats:false,
+ enabled:true,preset:'drama-cut',strap:'WITH TIFF & RECO',opening:true,closing:true,hostIds:true,naturalMotion:true,camera:'dolly',format:'broadcast',dramaBeats:true,
 }
 export const OPEN_MS=2200, CLOSE_MS=2350
 
