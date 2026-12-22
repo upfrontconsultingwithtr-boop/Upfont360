@@ -269,6 +269,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     takeReady:recording.takeState==='recorded',needed:requiredVoiceTurns.recorded.length,
     loaded:requiredVoiceTurns.recorded.filter(turn=>!!privateVoicePack?.files[turn.id]).length,
     live:requiredVoiceTurns.live.length,voiceOn:voiceEnabled,microphone:microphoneSupport,
+    aiOnlyFallback:castMode==='ai-duo',
   })
   useEffect(() => {
     if (recording.recordingError && episodeCaptureActive.current) {
