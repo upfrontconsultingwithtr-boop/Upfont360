@@ -22,15 +22,16 @@ export const OPEN_MS=2200, CLOSE_MS=2350
 
 export function readCinematicPackage(raw:unknown):CinematicPackage {
  const item=raw&&typeof raw==='object'?raw as Partial<CinematicPackage>:{}
+ const preset=CINEMATIC_PRESETS.find(p=>p.id===item.preset)?.id??CINEMATIC_DEFAULT.preset
  return {
-  enabled:item.enabled===true,
-  preset:CINEMATIC_PRESETS.find(p=>p.id===item.preset)?.id??CINEMATIC_DEFAULT.preset,
+  enabled:typeof item.enabled==='boolean'?item.enabled:CINEMATIC_DEFAULT.enabled,
+  preset,
   strap:typeof item.strap==='string'?item.strap.replace(/\s+/g,' ').trim().slice(0,44):CINEMATIC_DEFAULT.strap,
   opening:item.opening!==false,closing:item.closing!==false,hostIds:item.hostIds!==false,
   naturalMotion:item.naturalMotion!==false,
   camera:item.camera==='cut'?'cut':'dolly',
   format:item.format==='vertical'?'vertical':'broadcast',
-  dramaBeats:item.dramaBeats===true || item.preset==='drama-cut',
+  dramaBeats:typeof item.dramaBeats==='boolean'?item.dramaBeats:preset==='drama-cut',
  }
 }
 

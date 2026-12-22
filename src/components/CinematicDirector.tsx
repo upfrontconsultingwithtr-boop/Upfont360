@@ -17,7 +17,7 @@ export default function CinematicDirector(){
   catch{setNotice('Browser storage is unavailable. This package could not be saved.')}
  }
  const selected=CINEMATIC_PRESETS.find(preset=>preset.id===look.preset)!
- const drama=look.preset==='drama-cut'||look.dramaBeats
+ const drama=look.dramaBeats
  return <section className="space-y-4 rounded-2xl border border-studio-border bg-[#101c23] p-4" aria-labelledby="cinematic-package-title">
   <div className="flex flex-wrap justify-between gap-2">
    <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#eac789]">Director / show graphics</p>
@@ -27,7 +27,7 @@ export default function CinematicDirector(){
   </div>
   <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,1fr)]">
    <div className="grid gap-2">
-    <div className="grid gap-2 sm:grid-cols-2">{CINEMATIC_PRESETS.map(preset=><button key={preset.id} type="button" className={field+' text-left '+(look.preset===preset.id?'border-studio-accent':'')} aria-pressed={look.preset===preset.id} disabled={!ready} onClick={()=>update({preset:preset.id,dramaBeats:preset.id==='drama-cut'||look.dramaBeats})}><strong>{preset.label}</strong><span className="block text-xs text-studio-muted">{preset.line}</span>{preset.id==='drama-cut'&&<span className="mt-1 block text-[10px] font-bold uppercase tracking-widest text-[#ffb6c7]">BlinkDrama-inspired pacing</span>}</button>)}</div>
+    <div className="grid gap-2 sm:grid-cols-2">{CINEMATIC_PRESETS.map(preset=><button key={preset.id} type="button" className={field+' text-left '+(look.preset===preset.id?'border-studio-accent':'')} aria-pressed={look.preset===preset.id} disabled={!ready} onClick={()=>update({preset:preset.id})}><strong>{preset.label}</strong><span className="block text-xs text-studio-muted">{preset.line}</span>{preset.id==='drama-cut'&&<span className="mt-1 block text-[10px] font-bold uppercase tracking-widest text-[#ffb6c7]">BlinkDrama-inspired pacing</span>}</button>)}</div>
     <label className="text-xs">Title-card subtitle<input className={field+' mt-1 block w-full'} value={look.strap} maxLength={44} disabled={!ready} onChange={e=>update({strap:e.target.value})}/></label>
     <label className="text-xs">Camera movement<select className={field+' mt-1 block w-full'} value={look.camera} disabled={!ready} onChange={e=>update({camera:e.target.value==='cut'?'cut':'dolly'})}><option value="dolly">Smooth camera moves</option><option value="cut">Clean emotional cuts</option></select></label>
     <label className="text-xs">Delivery format<select className={field+' mt-1 block w-full'} value={look.format} disabled={!ready} onChange={e=>update({format:e.target.value==='vertical'?'vertical':'broadcast'})}><option value="broadcast">TV / widescreen master</option><option value="vertical">Mobile / vertical-safe cut</option></select></label>

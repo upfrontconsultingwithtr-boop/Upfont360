@@ -45,7 +45,7 @@ function drawVerticalSafeFrame(ctx:CanvasRenderingContext2D,w:number,h:number,co
 
 export function drawCinematicPackage(ctx:CanvasRenderingContext2D,frame:CinematicFrame,w:number,h:number){
  const preset=CINEMATIC_PRESETS.find(entry=>entry.id===frame.look.preset)??CINEMATIC_PRESETS[0]
- const drama=frame.look.dramaBeats||frame.look.preset==='drama-cut'
+ const drama=frame.look.dramaBeats
  const vertical=frame.look.format==='vertical'
  const slate=frame.phase==='opening'||frame.phase==='closing'
  ctx.save()
