@@ -403,7 +403,8 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
         setTakeTitle(manifest.title)
         setTakeCaptions({ title: manifest.title, srt: makeEpisodeSrt(manifest) })
         setShowPreview(false)
-        playback.restart(startMix)
+        const episodeClock=startMix()
+        playback.restart(episodeClock)
       }
       else {
         episodeBus.stopMicrophone()
