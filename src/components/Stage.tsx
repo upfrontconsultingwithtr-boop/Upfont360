@@ -828,7 +828,7 @@ export default function Stage({
     const duo=artworkForReview?null:new Image()
     Promise.all([
       load(image,src),
-      duo?load(duo,'/approved-duo-stage.png').catch(()=>null):Promise.resolve(null),
+      duo?load(duo,'/approved-duo-stage.png?v=avatars-100').catch(()=>null):Promise.resolve(null),
       artworkForReview?load(new Image(),'/review/after-hours-empty-set.webp').catch(()=>null):Promise.resolve(null),
     ]).then(([host,loadedDuo,background])=>{
       if(!active)return
