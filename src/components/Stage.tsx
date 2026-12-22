@@ -786,10 +786,13 @@ export default function Stage({
   const [skylineAsset,setSkylineAsset]=useState<'loading'|'ready'|'failed'>('loading')
   const bridge=useRef<HTMLIFrameElement>(null)
   const renderer=useRef<SkylineRenderer|null>(null)
-  const stageAsset=skylineReview?skylineAsset:assetState
+  const useSkyline=skylineReview&&skylineAsset==='ready'
+  // If the private fitted bridge cannot initialize, keep the broadcast canvas usable.
+  // The approved cinematic stage remains the free recording fallback.
+  const stageAsset=useSkyline?'ready':assetState
   useEffect(()=>{onAssetState?.(stageAsset)},[stageAsset,onAssetState])
   useEffect(()=>{
-    if(!skylineReview)return
+    if(skylineReview&&skylineAsset!=='failed')return
     let stopped=false
     let timer=0
     const expires=performance.now()+15000
@@ -836,10 +839,10 @@ export default function Stage({
       active=false
       if(artworkForReview)URL.revokeObjectURL(src)
     }
-  },[artworkForReview,skylineReview])
+  },[artworkForReview,skylineReview,skylineAsset])
 
   useEffect(() => {
-    if (suspended||(skylineReview&&skylineAsset!=='ready')) return
+    if (suspended || (skylineReview && skylineAsset!=='ready' && skylineAsset!=='failed')) return
     const canvas=canvasRef.current
     const ctx=canvas?.getContext('2d')
     if (!canvas||!ctx) return
@@ -864,7 +867,7 @@ export default function Stage({
     let lastSkylinePose=''
     const paint=(time:number,input?:OfflineStageFrame)=>{
       const data=input?{...current.current,...input,avatarSpeech:input.avatarSpeech,cinematic:input.cinematic,liveFeeds:undefined,isRecording:false}:current.current
-      if(skylineReview){
+      if(useSkyline){
         const rig=renderer.current
         if(!rig)throw new Error('The 3D stage is not ready.')
         const articulation=(host:PerformanceHost)=>{
@@ -983,14 +986,14 @@ export default function Stage({
     }
     frameId=requestAnimationFrame(loop)
     return ()=>cancelAnimationFrame(frameId)
-  },[canvasRef,suspended,onCapturedFrame,graphicNovel,artworkForReview,offlinePaintRef,skylineAsset,skylineReview])
+  },[canvasRef,suspended,onCapturedFrame,graphicNovel,artworkForReview,offlinePaintRef,skylineAsset,skylineReview,useSkyline])
 
   return (
     <div className="relative h-full w-full overflow-hidden">
       {skylineReview&&<iframe ref={bridge} src={SKYLINE_FRAME} title="Upfront 360 fitted 3D stage" aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute h-px w-px opacity-0" />}
-      <canvas ref={canvasRef} data-ready={stageAsset==='ready'} data-set={skylineReview?'skyline':graphicNovel?'graphic-novel':'classic'} data-likeness={artworkForReview?'illustrated-review':'approved-duo'} data-review-backdrop={artworkForReview&&backdropRef.current?'after-hours':undefined} data-cast-order={graphicNovel?'reco-tiff':'tiff-reco'} width={width} height={height} className="absolute inset-0 h-full w-full object-contain" aria-label="Upfront 360 broadcast stage" />
-      {skylineReview&&skylineAsset!=='ready'&&<p role={skylineAsset==='failed'?'alert':'status'} className="absolute inset-x-0 bottom-0 bg-black/85 p-2 text-center text-xs text-amber-200">{skylineAsset==='failed'?'The fitted 3D stage could not load. Reload the studio to retry.':'Loading the fitted 3D broadcast stage…'}</p>}
-      {!skylineReview&&assetState==='failed' && <p role="alert" className="absolute inset-x-0 bottom-0 bg-black/85 p-2 text-center text-xs text-red-300">The approved host artwork could not load. Reload the studio before recording.</p>}
+      <canvas ref={canvasRef} data-ready={stageAsset==='ready'} data-set={useSkyline?'skyline':graphicNovel?'graphic-novel':'classic'} data-likeness={artworkForReview?'illustrated-review':'approved-duo'} data-review-backdrop={artworkForReview&&backdropRef.current?'after-hours':undefined} data-cast-order={graphicNovel?'reco-tiff':'tiff-reco'} width={width} height={height} className="absolute inset-0 h-full w-full object-contain" aria-label="Upfront 360 broadcast stage" />
+      {skylineReview&&skylineAsset==='loading'&&<p role="status" className="absolute inset-x-0 bottom-0 bg-black/85 p-2 text-center text-xs text-amber-200">Loading the fitted 3D broadcast stage…</p>}
+      {!useSkyline&&assetState==='failed' && <p role="alert" className="absolute inset-x-0 bottom-0 bg-black/85 p-2 text-center text-xs text-red-300">The approved host artwork could not load. Reload the studio before recording.</p>}
     </div>
   )
 }
