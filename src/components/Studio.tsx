@@ -28,6 +28,7 @@ import DirectorPanel from './DirectorPanel'
 import Controls from './Controls'
 import StudioPreflight from './StudioPreflight'
 import {episodePreflight} from '@/lib/episode-preflight'
+import type {VoiceLipSyncState} from '@/lib/voice-lip-sync'
 
 function formatTimecode(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000)
@@ -295,7 +296,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
 
   const sessionStatus = recording.isFinalizing ? 'FINISHING' : isRecording ? 'RECORDING' : playback.isPlaying ? 'PLAYBACK' : 'IDLE'
   useEpisodeVoice({
-    enabled: scene === 'episode-pilot' && voiceEnabled && !isRecording && !!currentTurn && !speakerIsLive(castMode,currentTurn.speaker),
+    enabled: scene === 'episode-pilot' && voiceEnabled && (!isRecording || castMode==='ai-duo') && !!currentTurn && !speakerIsLive(castMode,currentTurn.speaker),
     isPlaying: playback.isPlaying,
     turnIndex: playback.currentTurnIndex,
     turnId: currentTurn?.id,
@@ -307,7 +308,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     seekRevision: playback.seekRevision,
     onMode: setVoiceMode,
     routeAudio: episodeBus.route,
-    allowFallback: !isRecording,
+    allowFallback: !isRecording || castMode==='ai-duo',
   })
 
   const liveFrame: DirectorFrame | null = useMemo(() => {
@@ -331,8 +332,13 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     armingSlate?260:playback.currentTime,armingSlate||isRecording||playback.isPlaying||playback.currentTime>0):undefined
   const avatarSpeaker=isRecording&&scene==='episode-pilot'&&currentTurn?.speaker!=='guest'?currentTurn?.speaker:undefined
   const liveAvatar=avatarSpeaker&&speakerIsLive(castMode,avatarSpeaker)
+  const fallbackVisemes=['aa','ee','oh','rest'] as const
+  const fallbackSignal:VoiceLipSyncState={
+    viseme:fallbackVisemes[Math.floor(playback.currentTime/135)%fallbackVisemes.length],
+    weight:.68,energy:.64,
+  }
   const avatarSpeech=avatarSpeaker&&(cinematicLook.enabled||(workspace==='cohost'&&liveAvatar))
-    ?{host:avatarSpeaker,signal:liveAvatar?recording.lipSync:episodeBus.readProgramSpeech()}:undefined
+    ?{host:avatarSpeaker,signal:liveAvatar?recording.lipSync:(isRecording?fallbackSignal:episodeBus.readProgramSpeech())}:undefined
   const stageFrame = showStageCaptions && currentTurn && liveFrame
     ? { ...liveFrame, captionText: currentTurn.text, captionSpeaker: currentTurn.speaker }
     : liveFrame
@@ -371,10 +377,10 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
       return
     }
     const cast = splitEpisodeCast(manifest,castMode)
-    if (cast.recorded.length && (!voiceEnabled || cast.recorded.some(turn=>!privateVoicePack?.files[turn.id]))) {
-      setEpisodeError(castMode === 'ai-duo'
-        ? 'Turn on episode voices and import audio for all lines before recording. Browser rehearsal voices are not included in exports.'
-        : 'Import local audio for every AI line in this cast before recording. Live lines use the shared microphone.')
+    const localAudioReady=cast.recorded.length>0 && voiceEnabled && cast.recorded.every(turn=>!!privateVoicePack?.files[turn.id])
+    const aiOnlyVisualFallback=castMode==='ai-duo' && !localAudioReady
+    if (cast.recorded.length && !localAudioReady && !aiOnlyVisualFallback) {
+      setEpisodeError('Import local audio for every AI line in this cast before recording. Live lines use the shared microphone.')
       return
     }
     episodeStarting.current = true
@@ -383,11 +389,13 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     playback.pause()
     try {
       const bus = await episodeBus.unlock()
-      const startMix = await episodeBus.prepareEpisodeTrack(cast.recorded.map(turn => ({
-        url: privateVoicePack!.files[turn.id],
-        startTime: turn.startTime,
-        endTime: turn.startTime + turn.duration,
-      })), manifest.totalDuration, liveWindows(manifest,castMode))
+      const startMix = localAudioReady
+        ? await episodeBus.prepareEpisodeTrack(cast.recorded.map(turn => ({
+            url: privateVoicePack!.files[turn.id],
+            startTime: turn.startTime,
+            endTime: turn.startTime + turn.duration,
+          })), manifest.totalDuration, liveWindows(manifest,castMode))
+        : await episodeBus.prepareSilentEpisodeTrack(manifest.totalDuration)
       const analyser = cast.live.length ? await episodeBus.connectMicrophone() : undefined
       if (await recording.startRecording(bus.output.stream.getAudioTracks()[0],analyser)) {
         episodeCaptureActive.current = true
