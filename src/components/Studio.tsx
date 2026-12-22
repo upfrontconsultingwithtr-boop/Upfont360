@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, type ChangeEvent } f
 import { createDemoScene } from '@/lib/demo-scene'
 import { createLikenessTestScene } from '@/lib/likeness-test-scene'
 import { createEpisodePilotScene, DIRECTOR_STORAGE_KEY, DIRECTOR_SHOTS, makePilotDraft, readDirectorDraft, sameDirectorDialogue, type DirectorDraft } from '@/lib/episode-pilot-scene'
+import { isSeasonEpisodeId, makeSeasonDraft, type SeasonEpisodeId } from '@/lib/season-episodes'
 import { useLiveCameras, type CameraSlot } from '@/hooks/useLiveCameras'
 import { usePlayback } from '@/hooks/usePlayback'
 import { useRecording } from '@/hooks/useRecording'
@@ -59,6 +60,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
   const [scene, setScene] = useState<'demo' | 'likeness-test' | 'episode-pilot'>(initialScene)
   const [sceneReady, setSceneReady] = useState(false)
   const [directorDraft, setDirectorDraft] = useState(makePilotDraft)
+  const [seasonEpisodeId, setSeasonEpisodeId] = useState<SeasonEpisodeId | null>(null)
   const [castMode, setCastMode] = useState<EpisodeCast>(workspace==='cohost'?'tiff-live':'ai-duo')
   const [cameraPanel, setCameraPanel] = useState(false)
   const [onAirCamera,setOnAirCamera] = useState<'follow'|typeof DIRECTOR_SHOTS[number]>('follow')
@@ -81,6 +83,8 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     const params = new URLSearchParams(window.location.search)
     const query = params.get('scene')
     const requestedTake=params.get('take')
+    const requestedEpisode=params.get('episode')
+    setSeasonEpisodeId(isSeasonEpisodeId(requestedEpisode) ? requestedEpisode : null)
     if(workspace==='cohost'&&requestedTake&&/^[a-f0-9-]{36}$/i.test(requestedTake)){setLibraryFocus(requestedTake);setLibraryOpen(true)}
     const requested = workspace==='cohost'?'episode-pilot':query==='likeness-test'||query==='episode-pilot'||query==='demo'?query:initialScene
     setScene(requested)
@@ -107,7 +111,8 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     mounted.current = true
     return () => { mounted.current = false }
   }, [])
-  const sourceManifest = useMemo(() => scene === 'likeness-test' ? createLikenessTestScene() : scene === 'episode-pilot' ? createEpisodePilotScene(directorDraft) : createDemoScene(), [scene, directorDraft])
+  const activeDirectorDraft = useMemo(() => seasonEpisodeId ? makeSeasonDraft(seasonEpisodeId) : directorDraft, [seasonEpisodeId, directorDraft])
+  const sourceManifest = useMemo(() => scene === 'likeness-test' ? createLikenessTestScene() : scene === 'episode-pilot' ? createEpisodePilotScene(activeDirectorDraft) : createDemoScene(), [scene, activeDirectorDraft])
   const voiceDialogue = useMemo(() => JSON.stringify(sourceManifest.turns.map(turn=>({speaker:turn.speaker,text:turn.text}))),[sourceManifest])
   const manifest = useMemo(() => {
     if (scene !== 'episode-pilot') return sourceManifest
