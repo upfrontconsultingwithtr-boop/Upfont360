@@ -67,7 +67,10 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
   const [cinematicLook,setCinematicLook]=useState(CINEMATIC_DEFAULT)
   const localCameras = useLiveCameras()
   const anyCamera = !!(localCameras.feeds.shared || localCameras.feeds.tiff || localCameras.feeds.reco)
-  const fitted3dActive=scene==='episode-pilot'&&castMode==='ai-duo'&&!anyCamera
+  // Keep AI-only recording on the deterministic cinematic canvas until the optional
+  // fitted bridge is available in the hosted asset bundle. This preserves the
+  // broadcast artwork, motion, camera cuts, and export path instead of showing a blank stage.
+  const fitted3dActive=false
   const [directorOpen, setDirectorOpen] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [libraryFocus, setLibraryFocus] = useState<string>()
