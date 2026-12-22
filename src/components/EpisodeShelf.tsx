@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,type ChangeEvent} from 'react'
 import {addTake,readTake,listTakes,downloadTake,takeFileName,videoExtension,type TakeMeta} from '@/lib/take-library'
 import {inspectTakeVideo} from '@/lib/take-edit'
+import {SEASON_EPISODES} from '@/lib/season-episodes'
 const button='rounded-lg border border-studio-border px-4 py-2 text-sm font-semibold text-studio-accent hover:bg-white/10 disabled:opacity-40'
 
 export default function EpisodeShelf(){
@@ -51,6 +52,16 @@ export default function EpisodeShelf(){
    <p className="mt-2 text-sm text-studio-muted">Keep a completed all-AI take in the studio or import a finished cut below. This vault does not render a new episode or publish to an audience.</p>
    <div className="mt-4 flex flex-wrap items-center gap-3"><a href="/?scene=episode-pilot" className={button}>Open all-AI recording studio</a><a href="/production/director" className={button}>Write an episode</a></div>
   </div>
+  <section className="rounded-xl border border-studio-border bg-[#0d1820] p-4">
+   <p className="text-xs font-semibold uppercase tracking-widest text-studio-accent">Season one · AI-only long form</p>
+   <h2 className="mt-1 text-lg font-semibold">15–20 minute episode slate</h2>
+   <p className="mt-2 max-w-3xl text-sm text-studio-muted">Open a fully timed episode rundown in the new Tiff and Reco AI-only stage. Each episode has a real topic arc, alternating dialogue, camera beats, reactions, captions, and a saved-take workflow.</p>
+   <div className="mt-4 grid gap-3 lg:grid-cols-3">{SEASON_EPISODES.map(episode=><a key={episode.id} href={`/production/dual-ai?episode=${episode.id}`} className="group rounded-lg border border-studio-border bg-black/20 p-3 transition hover:border-studio-accent/60 hover:bg-white/5">
+    <div className="flex items-start justify-between gap-3"><strong className="text-sm leading-snug text-white">{episode.title}</strong><span className="shrink-0 text-[10px] uppercase tracking-widest text-studio-accent">{episode.minutes}</span></div>
+    <p className="mt-2 text-xs leading-relaxed text-studio-muted">{episode.subtitle}</p>
+    <span className="mt-3 block text-xs font-semibold text-studio-accent">Open episode →</span>
+   </a>)}</div>
+  </section>
   <div className="grid gap-4 md:grid-cols-[minmax(14rem,.8fr)_minmax(0,2fr)]">
    <div className="rounded-xl border border-studio-border p-4">
     <h2 className="text-base font-semibold">Finished AI episodes</h2>
