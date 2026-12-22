@@ -12,7 +12,7 @@ type SeasonEpisode = {
 
 const tiffShots = ['wide', 'closeup-tiff'] as const
 const recoShots = ['closeup-reco', 'wide'] as const
-const emotions: EmotionState[] = ['warm', 'thoughtful', 'amused', 'concerned', 'neutral', 'warm', 'amused', 'thoughtful', 'warm', 'concerned']
+const emotions = ['warm', 'thoughtful', 'amused', 'concerned', 'neutral', 'warm', 'amused', 'thoughtful', 'warm', 'concerned'] as const
 const intents: Intent[] = ['open', 'react', 'question', 'react', 'debate', 'reflect', 'laugh', 'question', 'reflect', 'close']
 
 const EPISODES: SeasonEpisode[] = [
