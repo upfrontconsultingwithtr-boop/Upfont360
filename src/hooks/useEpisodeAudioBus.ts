@@ -83,22 +83,24 @@ export function useEpisodeAudioBus() {
   const prepareSilentEpisodeTrack = useCallback(async (totalMs:number) => {
     const bus = await unlock()
     if (totalMs <= 0 || totalMs > 300_000) throw new Error('Episode exceeds the local five-minute mix limit')
-    stopEpisodeTrack()
-    const source = bus.context.createConstantSource()
-    const gain = bus.context.createGain()
-    gain.gain.value = 0
-    source.connect(gain)
-    gain.connect(bus.output)
-    const start = bus.context.currentTime + 0.01
-    source.start(start)
-    source.stop(start + totalMs / 1000 + 0.25)
-    source.onended = () => {
-      gain.disconnect()
-      source.disconnect()
-      if (episodeSource.current === source) episodeSource.current = null
+    return () => {
+      stopEpisodeTrack()
+      const source = bus.context.createConstantSource()
+      const gain = bus.context.createGain()
+      gain.gain.value = 0
+      source.connect(gain)
+      gain.connect(bus.output)
+      const start = bus.context.currentTime + 0.01
+      source.start(start)
+      source.stop(start + totalMs / 1000 + 0.25)
+      source.onended = () => {
+        gain.disconnect()
+        source.disconnect()
+        if (episodeSource.current === source) episodeSource.current = null
+      }
+      episodeSource.current = source
+      return () => Math.max(0,(bus.context.currentTime-start)*1000)
     }
-    episodeSource.current = source
-    return () => Math.max(0,(bus.context.currentTime-start)*1000)
   }, [stopEpisodeTrack, unlock])
 
   const prepareEpisodeTrack = useCallback(async (
