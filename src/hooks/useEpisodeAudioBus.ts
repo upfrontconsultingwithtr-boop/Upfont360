@@ -25,7 +25,7 @@ export function useEpisodeAudioBus() {
     return () => source.disconnect()
   }, [])
 
-  const episodeSource = useRef<AudioBufferSourceNode | null>(null)
+  const episodeSource = useRef<AudioScheduledSourceNode | null>(null)
   const programMonitor = useRef<{node:AnalyserNode;bins:Uint8Array<ArrayBuffer>}|null>(null)
   const readProgramSpeech = useCallback(():VoiceLipSyncState=>{
     const current=programMonitor.current
@@ -174,5 +174,5 @@ export function useEpisodeAudioBus() {
     }
   }, [stopEpisodeTrack, stopMicrophone])
 
-  return { unlock, route, prepareEpisodeTrack, stopEpisodeTrack, connectMicrophone, stopMicrophone,readProgramSpeech }
+  return { unlock, route, prepareEpisodeTrack, prepareSilentEpisodeTrack, stopEpisodeTrack, connectMicrophone, stopMicrophone,readProgramSpeech }
 }
