@@ -22,7 +22,7 @@ test('the slate does not shorten the live host count-in or modify default record
 })
 test('an invalid preset and a loose subtitle are normalized',()=>{
  const look=readCinematicPackage({enabled:true,preset:'oops',strap:'  hello   tiff  '})
- expect(look).toMatchObject({preset:'signature',strap:'hello tiff'})
+ expect(look).toMatchObject({preset:'drama-cut',strap:'hello tiff'})
  expect(castDisclosure('reco-live')).toBe('AI TIFF / LIVE RECO')
  expect(castDisclosure('live-duo')).toBe('LIVE HOSTS')
 })

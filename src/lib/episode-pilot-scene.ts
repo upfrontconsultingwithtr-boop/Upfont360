@@ -20,7 +20,7 @@ const SCRIPT = [
 export const DIRECTOR_SHOTS = ['wide', 'closeup-tiff', 'closeup-reco'] as const
 export const DIRECTOR_MOODS = ['warm', 'thoughtful', 'amused', 'neutral', 'concerned'] as const
 export const DIRECTOR_STORAGE_KEY = 'upfront360.director.episode.v1'
-export const MAX_DIRECTOR_LINES = 30
+export const MAX_DIRECTOR_LINES = 90
 
 export interface DirectorLine {
   speaker: 'tiff' | 'reco'
@@ -49,7 +49,7 @@ export function readDirectorDraft(value: unknown): DirectorDraft {
   const item = value as Partial<DirectorDraft>
   if (item.version !== 1 || typeof item.title !== 'string' || !item.title.trim() || item.title.length > 100 ||
       !Array.isArray(item.lines) || !item.lines.length || item.lines.length > MAX_DIRECTOR_LINES) {
-    throw new Error('Use a title and 1–30 dialogue lines.')
+    throw new Error('Use a title and 1–90 dialogue lines.')
   }
   const lines: DirectorLine[] = item.lines.map((line, i) => {
     if (!line || (line.speaker !== 'tiff' && line.speaker !== 'reco') ||

@@ -29,7 +29,6 @@ import DirectorPanel from './DirectorPanel'
 import Controls from './Controls'
 import StudioPreflight from './StudioPreflight'
 import {episodePreflight} from '@/lib/episode-preflight'
-import type {VoiceLipSyncState} from '@/lib/voice-lip-sync'
 
 function formatTimecode(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000)
@@ -305,7 +304,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
 
   const sessionStatus = recording.isFinalizing ? 'FINISHING' : isRecording ? 'RECORDING' : playback.isPlaying ? 'PLAYBACK' : 'IDLE'
   useEpisodeVoice({
-    enabled: scene === 'episode-pilot' && voiceEnabled && (!isRecording || castMode==='ai-duo') && !!currentTurn && !speakerIsLive(castMode,currentTurn.speaker),
+    enabled: scene === 'episode-pilot' && voiceEnabled && !isRecording && !!currentTurn && !speakerIsLive(castMode,currentTurn.speaker),
     isPlaying: playback.isPlaying,
     turnIndex: playback.currentTurnIndex,
     turnId: currentTurn?.id,
@@ -317,7 +316,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     seekRevision: playback.seekRevision,
     onMode: setVoiceMode,
     routeAudio: episodeBus.route,
-    allowFallback: !isRecording || castMode==='ai-duo',
+    allowFallback: !isRecording,
   })
 
   const liveFrame: DirectorFrame | null = useMemo(() => {
@@ -341,13 +340,8 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     armingSlate?260:playback.currentTime,armingSlate||isRecording||playback.isPlaying||playback.currentTime>0):undefined
   const avatarSpeaker=isRecording&&scene==='episode-pilot'&&currentTurn?.speaker!=='guest'?currentTurn?.speaker:undefined
   const liveAvatar=avatarSpeaker&&speakerIsLive(castMode,avatarSpeaker)
-  const fallbackVisemes=['aa','ee','oh','rest'] as const
-  const fallbackSignal:VoiceLipSyncState={
-    viseme:fallbackVisemes[Math.floor(playback.currentTime/135)%fallbackVisemes.length],
-    weight:.68,energy:.64,
-  }
   const avatarSpeech=avatarSpeaker&&(cinematicLook.enabled||(workspace==='cohost'&&liveAvatar))
-    ?{host:avatarSpeaker,signal:liveAvatar?recording.lipSync:(isRecording?fallbackSignal:episodeBus.readProgramSpeech())}:undefined
+    ?{host:avatarSpeaker,signal:liveAvatar?recording.lipSync:episodeBus.readProgramSpeech()}:undefined
   const stageFrame = showStageCaptions && currentTurn && liveFrame
     ? { ...liveFrame, captionText: currentTurn.text, captionSpeaker: currentTurn.speaker }
     : liveFrame
@@ -409,7 +403,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
       if (await recording.startRecording(bus.output.stream.getAudioTracks()[0],analyser)) {
         episodeCaptureActive.current = true
         recordedCast.current=castMode
-        setTakeTitle(manifest.title)
+        setTakeTitle(aiOnlyVisualFallback?manifest.title+' (visual only — no recorded dialogue)':manifest.title)
         setTakeCaptions({ title: manifest.title, srt: makeEpisodeSrt(manifest) })
         setShowPreview(false)
         const episodeClock=startMix()
@@ -426,7 +420,7 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
       episodeBus.stopMicrophone()
       setEpisodeError(e instanceof DOMException && e.name === 'NotAllowedError'
         ? 'Microphone access is blocked. Allow it in this browser to record live lines, or choose an all-AI cast.'
-        : 'The episode audio could not start. Check the microphone or local audio files, and keep the episode under five minutes.')
+        : e instanceof Error ? e.message : 'The episode audio could not start. Review the local files and recording limits.')
     } finally { episodeStarting.current = false; setStartingEpisode(false) }
   }
 
@@ -436,9 +430,15 @@ export default function Studio({workspace,initialScene='demo'}:{workspace?:'coho
     playback.seek(0)
     setShowPreview(false)
     setEpisodeError('')
-    const changed = !sameDirectorDialogue(directorDraft, draft)
+    const changed = !sameDirectorDialogue(activeDirectorDraft, draft)
     if (changed) { setPrivateVoicePack(null); setVoiceNotice('') }
     setDirectorDraft(draft)
+    if(seasonEpisodeId){
+      setSeasonEpisodeId(null)
+      const url=new URL(window.location.href)
+      url.searchParams.delete('episode')
+      window.history.replaceState(window.history.state,'',url)
+    }
     setOnAirCamera('follow')
     setDirectorOpen(false)
     setMobilePanel('stage')

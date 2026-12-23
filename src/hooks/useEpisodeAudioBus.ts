@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef } from 'react'
+import {DIALOGUE_RATE,LONG_MIX_THRESHOLD_MS,prepareLongDialogue,validateEpisodeDuration} from '@/lib/long-episode-audio'
 import {analyzeFrameToViseme,type VoiceLipSyncState} from '@/lib/voice-lip-sync'
 
 /** Browser-local playback and export use the same mix. No microphone or upload. */
@@ -26,6 +27,7 @@ export function useEpisodeAudioBus() {
   }, [])
 
   const episodeSource = useRef<AudioScheduledSourceNode | null>(null)
+  const episodeCleanup=useRef<(()=>void)|null>(null)
   const programMonitor = useRef<{node:AnalyserNode;bins:Uint8Array<ArrayBuffer>}|null>(null)
   const readProgramSpeech = useCallback(():VoiceLipSyncState=>{
     const current=programMonitor.current
@@ -37,6 +39,8 @@ export function useEpisodeAudioBus() {
     const source = episodeSource.current
     episodeSource.current = null
     programMonitor.current=null
+    episodeCleanup.current?.()
+    episodeCleanup.current=null
     if (source) {
       source.stop()
       source.disconnect()
@@ -82,7 +86,7 @@ export function useEpisodeAudioBus() {
 
   const prepareSilentEpisodeTrack = useCallback(async (totalMs:number) => {
     const bus = await unlock()
-    if (totalMs <= 0 || totalMs > 300_000) throw new Error('Episode exceeds the local five-minute mix limit')
+    validateEpisodeDuration(totalMs)
     return () => {
       stopEpisodeTrack()
       const source = bus.context.createConstantSource()
@@ -109,7 +113,63 @@ export function useEpisodeAudioBus() {
   ) => {
     const bus = await unlock()
     const rate = bus.context.sampleRate
-    if (totalMs <= 0 || totalMs > 300_000) throw new Error('Episode exceeds the local five-minute mix limit')
+    validateEpisodeDuration(totalMs)
+    if(totalMs>LONG_MIX_THRESHOLD_MS){
+      // Decode one line at a time before arming; do not retain a full stereo mixed timeline.
+      // A compact mono speech path keeps even a fully voiced 25 minute programme under 192 MiB PCM.
+      const decoder=new OfflineAudioContext(1,1,DIALOGUE_RATE)
+      const clips=await prepareLongDialogue(files,totalMs,async url=>{
+        const response=await fetch(url)
+        if(!response.ok)throw new Error('Could not read episode audio')
+        return decoder.decodeAudioData(await response.arrayBuffer())
+      },length=>bus.context.createBuffer(1,length,DIALOGUE_RATE))
+      return ()=>{
+        stopEpisodeTrack()
+        const clock=bus.context.createConstantSource()
+        const silence=bus.context.createGain();silence.gain.value=0
+        clock.connect(silence);silence.connect(bus.output)
+        const gain=bus.context.createGain();gain.gain.value=.9
+        gain.connect(bus.context.destination);gain.connect(bus.output)
+        const monitor=bus.context.createAnalyser();monitor.fftSize=64;monitor.smoothingTimeConstant=.62
+        gain.connect(monitor)
+        programMonitor.current={node:monitor,bins:new Uint8Array(monitor.frequencyBinCount)}
+        const sources=new Set<AudioBufferSourceNode>()
+        const cleanup=()=>{
+          for(const node of sources){node.onended=null;try{node.stop()}catch{};node.disconnect()}
+          sources.clear();gain.disconnect();monitor.disconnect();silence.disconnect()
+          const gate=micRef.current?.gate.gain
+          if(gate){gate.cancelScheduledValues(bus.context.currentTime);gate.setValueAtTime(0,bus.context.currentTime)}
+        }
+        episodeCleanup.current=cleanup
+        const start=bus.context.currentTime+.10
+        episodeSource.current=clock
+        try{
+          for(const clip of clips){
+            const node=bus.context.createBufferSource()
+            node.buffer=clip.buffer;node.connect(gain);sources.add(node)
+            node.onended=()=>{node.disconnect();sources.delete(node)}
+            node.start(start+clip.startTime/1000)
+          }
+          clock.start(start);clock.stop(start+totalMs/1000+.25)
+          clock.onended=()=>{
+            clock.disconnect()
+            if(episodeSource.current===clock){episodeSource.current=null;programMonitor.current=null;episodeCleanup.current=null;cleanup()}
+          }
+          const gate=micRef.current?.gate.gain
+          if(gate){
+            gate.cancelScheduledValues(start);gate.setValueAtTime(0,start)
+            for(const window of liveWindows){
+              const a=start+window.start/1000,b=start+window.end/1000,fade=Math.min(.022,(b-a)/4)
+              gate.setValueAtTime(0,a);gate.linearRampToValueAtTime(1,a+fade)
+              gate.linearRampToValueAtTime(1,b-fade);gate.linearRampToValueAtTime(0,b)
+            }
+          }
+        }catch(error){
+          cleanup();episodeCleanup.current=null;episodeSource.current=null;programMonitor.current=null;try{clock.stop()}catch{};clock.disconnect();throw error
+        }
+        return ()=>Math.max(0,(bus.context.currentTime-start)*1000)
+      }
+    }
     const decoded = await Promise.all(files.map(async file => {
       const response = await fetch(file.url)
       if (!response.ok) throw new Error('Could not read episode audio')

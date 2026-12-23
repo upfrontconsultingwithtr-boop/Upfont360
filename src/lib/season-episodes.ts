@@ -268,7 +268,7 @@ function toLines(episode: SeasonEpisode): DirectorLine[] {
     const line: DirectorLine = {
       speaker,
       text,
-      shot: speaker === 'tiff' ? tiffShots[position % tiffShots.length] : recoShots[position % recoShots.length],
+      shot: speaker === 'tiff' ? tiffShots[Math.floor(index / 2) % tiffShots.length] : recoShots[Math.floor(index / 2) % recoShots.length],
       emotion: emotions[position % emotions.length],
       intent: intents[position % intents.length],
       pauseAfterMs: position === block.length - 1 ? 1100 : 850,
